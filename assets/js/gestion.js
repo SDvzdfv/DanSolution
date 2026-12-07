@@ -606,14 +606,15 @@ async function abrirGestion(user) {
     const create = $('#altaEmpresa');
     const details = elemento('details', create);
     elemento('summary', details, 'Registrar empresa');
-    formulario(details, 'Nueva empresa', [...datosEmpresa, campo('tipo', 'Tipo', {
+    elemento('p', details, 'Toda empresa necesita un administrador activo. Indica el correo de una cuenta existente. Puedes usar tu propia cuenta.', 'muted');
+    formulario(details, 'Nueva empresa', [...datosEmpresa, campo('correo', 'Correo del administrador responsable', { type: 'email', maxLength: 254 }), campo('tipo', 'Tipo', {
       options: { cliente: 'Cliente', demo: 'Demo' }, initial: 'cliente'
     })], {}, async payload => {
-      const empresa = await resultado(db.from('empresas').insert(payload).select('id').single());
+      const empresaId = await resultado(db.rpc('dan_crear_empresa_administrada', payload));
       details.open = false;
       details.querySelector('form').reset();
-      msg('Empresa registrada.', 'success');
-      await cargarEmpresas(empresa.id);
+      msg('Empresa registrada con su administrador.', 'success');
+      await cargarEmpresas(empresaId);
     });
   }
   await cargarEmpresas();
