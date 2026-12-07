@@ -579,9 +579,7 @@ async function abrirGestion(user) {
         }
       });
     }
-    const userId = campo('usuario_id', 'ID de la cuenta en Supabase Auth', {
-      pattern: '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
-    });
+    const correo = campo('correo', 'Correo del trabajador', { type: 'email', maxLength: 254 });
     const userRole = campo('rol', 'Rol', { options: roles, initial: 'usuario' });
     const userState = campo('estado', 'Estado', { options: estadosUsuario, initial: 'activo' });
     const branchField = campo('sucursal_id', 'Sucursal del vendedor', {
@@ -605,11 +603,18 @@ async function abrirGestion(user) {
       searchPlaceholder: 'Nombre, correo o ID',
       searchValue: row => row.usuario_id,
       filters: filtrosDe(id, 'usuarios'),
-      addLabel: 'Asignar cuenta existente',
-      addFields: [userId, ...editable],
+      addLabel: 'Asignar por correo',
+      addFields: [correo, ...editable],
       editFields: editable,
       canEdit: row => isSuper || row.rol === 'usuario',
-      add: write && (payload => guardar(db.from('usuarios_empresas').insert({ ...payload, empresa_id: id }))),
+      add: write && (async payload => {
+        await resultado(db.rpc('dan_asignar_por_correo', {
+          p_empresa: id, p_correo: payload.correo, p_sucursal: payload.sucursal_id,
+          p_rol: payload.rol || 'usuario', p_estado: payload.estado
+        }));
+        msg('Asignación guardada.', 'success');
+        if (selector.value === id) await mostrarEmpresa();
+      }),
       edit: write && ((row, payload) => guardar(db.from('usuarios_empresas').update(payload).eq('id', row.id).eq('empresa_id', id)))
     });
     actualizarVista();
