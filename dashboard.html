@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es">
+<html lang="es" data-bs-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -14,10 +14,10 @@
       <button id="logout" class="btn btn-outline-light btn-sm">Cerrar sesión</button>
     </div>
   </nav>
-  <main class="container py-5">
+  <main class="container dashboard-layout">
     <h1 class="h3">Panel de control</h1>
     <p class="muted">Sesión: <span id="emailLabel">Cargando...</span> · <span id="roleLabel">Verificando rol...</span></p>
-    <div id="message" hidden></div>
+    <div id="message" role="status" hidden></div>
     <section id="perfil" class="mb-3" hidden></section>
     <section id="altaResultado" class="panel mb-3" role="status" hidden></section>
     <section id="gestion" class="panel" hidden>

@@ -1,10 +1,77 @@
-:root { color-scheme: dark; }
-body { background: #10151d; color: #e5eaf0; font-family: system-ui, sans-serif; }
-.navbar { background: #171e28; }
-.brand { color: #e5eaf0; font-weight: 700; letter-spacing: -.03em; }
-.panel { background: #171e28; border: 1px solid #303b49; border-radius: 12px; padding: 24px; }
+:root {
+  color-scheme: dark;
+  --dan-background: #10151d;
+  --dan-panel: #171e28;
+  --dan-text: #e5eaf0;
+  --dan-border: #465364;
+  --dan-focus: #90c2ff;
+}
+
+body {
+  background: var(--dan-background);
+  color: var(--dan-text);
+  font-family: system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+
+.navbar { background: var(--dan-panel); }
+.navbar .container { gap: .5rem 1rem; }
+.brand { color: var(--dan-text); font-weight: 700; letter-spacing: -.03em; }
+.panel {
+  min-width: 0;
+  background: var(--dan-panel);
+  border: 1px solid #303b49;
+  border-radius: 12px;
+  padding: clamp(.875rem, 4vw, 1.5rem);
+}
+
+.login-layout {
+  display: grid;
+  align-items: center;
+  justify-items: center;
+  min-height: 100vh;
+  min-height: 100svh;
+  padding-block: 1rem;
+}
+
+.login-panel { width: 100%; max-width: 27rem; }
+.dashboard-layout { padding-block: clamp(1rem, 4vw, 3rem); }
 .muted { color: #a6b2c1; }
-.form-control { background: #10151d; border-color: #465364; color: #e5eaf0; }
-.form-control:focus { background: #10151d; color: #fff; }
-.table { --bs-table-bg: transparent; --bs-table-color: #e5eaf0; --bs-table-border-color: #303b49; }
+
+.form-control,
+.form-select {
+  max-width: 100%;
+  min-height: 44px;
+  background-color: var(--dan-background);
+  border-color: var(--dan-border);
+  color: var(--dan-text);
+  font-size: 1rem;
+}
+
+.form-control:focus,
+.form-select:focus {
+  background-color: var(--dan-background);
+  border-color: var(--dan-focus);
+  color: #fff;
+}
+
+.btn { min-height: 44px; white-space: normal; }
+summary { min-height: 44px; padding-block: .625rem; cursor: pointer; }
+:where(button, input, select, summary):focus-visible {
+  outline: 2px solid var(--dan-focus);
+  outline-offset: 2px;
+}
+
+.table {
+  --bs-table-bg: transparent;
+  --bs-table-color: var(--dan-text);
+  --bs-table-border-color: #303b49;
+}
+
+@media (max-width: 575.98px) {
+  .container { --bs-gutter-x: 1rem; }
+  .panel form .btn { width: 100%; }
+  #altaResultado .btn { width: 100%; }
+}
+
 [hidden] { display: none !important; }
