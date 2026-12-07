@@ -242,6 +242,7 @@ async function abrirGestion(user) {
 
   function seleccionarPanel(next, focus = true) {
     if (['licencias', 'actividad', 'editor'].includes(next) && !isSuper) return;
+    if (next === 'licenciaEmpresa' && memberships.get(selector.value)?.rol !== 'administrador') return;
     panel = next;
     for (const button of navButtons) {
       if (button.dataset.panel === (panel === 'editor' ? 'licencias' : panel)) button.setAttribute('aria-current', 'page');
@@ -264,7 +265,7 @@ async function abrirGestion(user) {
   narrowScreen.addEventListener('change', () => abrirMenu(false));
   sidebar.querySelector('[data-panel="licencias"]').hidden = !isSuper;
   sidebar.querySelector('[data-panel="actividad"]').hidden = !isSuper;
-  sidebar.querySelector('[data-panel="licenciaEmpresa"]').hidden = isSuper;
+
   sidebar.hidden = false;
   menu.hidden = false;
   seleccionarPanel('empresas', false);
@@ -386,6 +387,9 @@ async function abrirGestion(user) {
     detail.replaceChildren();
     status.textContent = '';
     const empresa = empresas.find(row => row.id === selector.value);
+    const mostrarLicencia = !isSuper && memberships.get(empresa?.id)?.rol === 'administrador';
+    sidebar.querySelector('[data-panel="licenciaEmpresa"]').hidden = !mostrarLicencia;
+    if (panel === 'licenciaEmpresa' && !mostrarLicencia) seleccionarPanel('empresas', false);
     if (!empresa) {
       if (!isSuper) $('#roleLabel').textContent = 'Usuario de empresa';
       status.textContent = !empresas.length ? 'No hay empresas disponibles.'
@@ -400,7 +404,7 @@ async function abrirGestion(user) {
     status.textContent = 'Cargando empresa…';
     const [vigente, license, sucursales, administradas, miembros, activos, directorio] = await Promise.all([
       resultado(db.rpc('licencia_vigente', { p_empresa_id: id })),
-      resultado(db.from('licencias').select('*').eq('empresa_id', id).maybeSingle()),
+      manager ? resultado(db.from('licencias').select('*').eq('empresa_id', id).maybeSingle()) : null,
       listado(db.from('sucursales').select('id,nombre,estado', { count: 'exact' }).eq('empresa_id', id).order('nombre')),
       listado(db.from('empresas_administradas').select('id,nombre,ruc,estado', { count: 'exact' }).eq('empresa_titular_id', id).order('nombre')),
       manager ? resultado(db.from('usuarios_empresas').select('id,usuario_id,rol,estado,sucursal_id').eq('empresa_id', id).order('fecha_creacion')) : [],
@@ -410,32 +414,36 @@ async function abrirGestion(user) {
     ]);
     if (request !== displayRequest) return;
     const write = manager && vigente;
-    const estado = empresa.estado !== 'activa' ? 'Empresa inactiva'
-      : empresa.tipo === 'demo' ? 'Empresa demo · sin límites'
-      : !license ? 'Sin licencia'
-      : license.estado === 'suspendida' ? 'Licencia deshabilitada'
-      : vigente ? 'Licencia vigente'
-      : license.fecha_inicio > new Date().toISOString().slice(0, 10) ? 'Licencia pendiente de inicio' : 'Licencia vencida';
-    status.textContent = estado + (vigente ? '' : ' · solo lectura para la empresa');
-    const usage = elemento('section', detail);
-    usage.dataset.vista = empresa.tipo === 'demo' ? 'empresas licenciaEmpresa editor' : 'empresas licenciaEmpresa';
-    if (license && empresa.tipo !== 'demo') {
-      elemento('p', usage, 'Vence el ' + license.fecha_vencimiento, 'muted');
-    }
-    if (isSuper && empresa.tipo === 'cliente') {
-      const link = elemento('button', usage, 'Ver licencia en Licencias de clientes', 'btn btn-outline-light btn-sm mb-3');
-      link.type = 'button';
-      link.onclick = () => {
-        $('#filtroLicencias').value = 'todas';
-        pintarResumenLicencias();
-        seleccionarPanel('licencias');
-        $('#abrirLicencia-' + id)?.focus();
-      };
-    }
-    if (empresa.tipo === 'demo' || license) {
-      mostrarCupos(usage, empresa.tipo === 'demo' ? null : license, {
-        branches: sucursales.count, users: activos.count, companies: administradas.count
-      });
+    if (manager) {
+      const estado = empresa.estado !== 'activa' ? 'Empresa inactiva'
+        : empresa.tipo === 'demo' ? 'Empresa demo · sin límites'
+        : !license ? 'Sin licencia'
+        : license.estado === 'suspendida' ? 'Licencia deshabilitada'
+        : vigente ? 'Licencia vigente'
+        : license.fecha_inicio > new Date().toISOString().slice(0, 10) ? 'Licencia pendiente de inicio' : 'Licencia vencida';
+      status.textContent = estado + (vigente ? '' : ' · solo lectura para la empresa');
+      const usage = elemento('section', detail);
+      usage.dataset.vista = empresa.tipo === 'demo' ? 'empresas licenciaEmpresa editor' : 'empresas licenciaEmpresa';
+      if (license && empresa.tipo !== 'demo') {
+        elemento('p', usage, 'Vence el ' + license.fecha_vencimiento, 'muted');
+      }
+      if (isSuper && empresa.tipo === 'cliente') {
+        const link = elemento('button', usage, 'Ver licencia en Licencias de clientes', 'btn btn-outline-light btn-sm mb-3');
+        link.type = 'button';
+        link.onclick = () => {
+          $('#filtroLicencias').value = 'todas';
+          pintarResumenLicencias();
+          seleccionarPanel('licencias');
+          $('#abrirLicencia-' + id)?.focus();
+        };
+      }
+      if (empresa.tipo === 'demo' || license) {
+        mostrarCupos(usage, empresa.tipo === 'demo' ? null : license, {
+          branches: sucursales.count, users: activos.count, companies: administradas.count
+        });
+      }
+    } else {
+      status.textContent = vigente ? '' : 'Operaciones disponibles en modo de consulta.';
     }
 
     async function guardar(query, reloadList = false) {
