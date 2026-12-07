@@ -128,14 +128,30 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
     let saving = false;
     let saleId = crypto.randomUUID();
 
-    function opcionesProducto(input) {
-      const selected = input.value;
-      input.replaceChildren(new Option('Selecciona un producto', ''));
-      for (const product of products.values()) {
-        input.add(new Option(product.nombre + ' · ' + monedaVenta.format(product.precio_centavos / 100)
-          + ' · ' + product.existencias + ' disponibles', product.id));
+    const normalizar = texto => texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+
+    function buscarProducto(line) {
+      const { product, resultados } = line;
+      resultados.replaceChildren();
+      const consulta = normalizar(product.value);
+      if (!consulta || line.productoId) return;
+      const palabras = consulta.split(/\s+/);
+      const encontrados = [...products.values()].filter(item =>
+        palabras.every(palabra => normalizar(item.nombre).includes(palabra)));
+      if (!encontrados.length) elemento('small', resultados, 'Sin coincidencias.');
+      for (const item of encontrados.slice(0, 8)) {
+        const opcion = elemento('button', resultados, item.nombre + (item.codigo ? ' · ' + item.codigo : '')
+          + ' · ' + monedaVenta.format(item.precio_centavos / 100) + ' · Stock ' + item.existencias, 'venta-coincidencia');
+        opcion.type = 'button';
+        opcion.onclick = () => {
+          line.productoId = item.id;
+          product.value = item.nombre;
+          resultados.replaceChildren();
+          actualizarTotal();
+          line.quantity.focus();
+        };
       }
-      if (products.has(selected)) input.value = selected;
+      if (encontrados.length > 8) elemento('small', resultados, 'Escribe más letras para afinar la búsqueda.');
     }
 
     async function actualizarProductos() {
@@ -148,7 +164,12 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
         const rows = await consultarInventario(empresaId);
         products = new Map(rows.filter(product => product.activo && product.existencias > 0)
           .map(product => [product.id, product]));
-        lines.forEach(line => opcionesProducto(line.product));
+        for (const line of lines) {
+          const seleccionado = products.get(line.productoId);
+          if (seleccionado) line.product.value = seleccionado.nombre;
+          else line.productoId = null;
+          buscarProducto(line);
+        }
         availability.textContent = products.size
           ? '' : 'No hay productos con existencias. Revisa el apartado Inventario.';
       } catch {
@@ -161,7 +182,7 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
     }
 
     function valoresLinea(line) {
-      const item = products.get(line.product.value);
+      const item = products.get(line.productoId);
       return {
         producto_id: item?.id,
         cantidad: Number(line.quantity.value),
@@ -173,7 +194,7 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
       const amount = lines.reduce((sum, line) => {
         const { cantidad, precio_centavos } = valoresLinea(line);
         const parcial = (Number.isInteger(cantidad) && cantidad >= 1 && cantidad <= 100000 ? cantidad * (precio_centavos || 0) : 0);
-        line.codigo.textContent = products.get(line.product.value)?.codigo || '—';
+        line.codigo.textContent = products.get(line.productoId)?.codigo || '—';
         line.unitario.textContent = monedaVenta.format((precio_centavos || 0) / 100);
         line.importe.textContent = monedaVenta.format(parcial / 100);
         return sum + parcial;
@@ -193,9 +214,14 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
         return elemento('span', cell);
       }
       const codigo = dato('Código');
-      const product = control(group, 'Producto del inventario', 'select');
+      const buscador = elemento('div', group, '', 'venta-buscador');
+      const product = control(buscador, 'Buscar producto', 'input');
+      product.placeholder = 'Escribe el nombre del producto';
+      product.autocomplete = 'off';
+      const resultados = elemento('div', buscador);
+      resultados.setAttribute('aria-label', 'Coincidencias de productos');
       product.required = true;
-      opcionesProducto(product);
+
       const quantity = control(group, 'Cantidad', 'input');
       quantity.type = 'number';
       quantity.min = 1;
@@ -206,7 +232,19 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
       const importe = dato('Importe');
       const remove = elemento('button', group, 'Quitar', 'btn btn-sm btn-outline-secondary');
       remove.type = 'button';
-      const line = { product, quantity, remove, codigo, unitario, importe };
+      const line = { product, productoId: null, resultados, quantity, remove, codigo, unitario, importe };
+      product.oninput = () => {
+        line.productoId = null;
+        buscarProducto(line);
+      };
+      product.onkeydown = event => {
+        if (event.key === 'Enter' || event.key === 'ArrowDown') {
+          event.preventDefault();
+          const first = resultados.querySelector('button');
+          if (event.key === 'Enter' && resultados.querySelectorAll('button').length === 1) first.click();
+          else first?.focus();
+        }
+      };
       lines.push(line);
       remove.onclick = () => {
         if (lines.length === 1) return;
