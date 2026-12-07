@@ -3,7 +3,7 @@ async function consultarInventario(empresaId, sucursalId) {
   const size = 500;
   for (let offset = 0; ; offset += size) {
     const page = await resultado(db.from('inventario')
-      .select('id,nombre,codigo,precio_centavos,existencias,activo')
+      .select('id,nombre,codigo,categoria,precio_mayor_centavos,precio_centavos,existencias,activo')
       .eq('empresa_id', empresaId).eq('sucursal_id', sucursalId).order('nombre').order('id').range(offset, offset + size - 1));
     all.push(...page);
     if (page.length < size) return all;
@@ -34,7 +34,30 @@ function montarInventario(parent, empresaId, puedeEditar, sucursales, manager) {
 }
 
 function inventarioLocal(section, empresaId, sucursalId, nombreSucursal, puedeEditar) {
-  const header = elemento('div', section, '', 'd-flex flex-wrap justify-content-between gap-2 align-items-center mb-3');
+  const nav = elemento('div', section, '', 'd-flex gap-2 mb-3');
+  const catalogo = elemento('div', section);
+  const alta = elemento('div', section);
+  alta.hidden = true;
+  function cambiarAlta(abierto) {
+    catalogo.hidden = abierto;
+    alta.hidden = !abierto;
+    for (const b of nav.children) {
+      const actual = (b.dataset.vistaProducto === 'alta') === abierto;
+      b.className = actual ? 'btn btn-primary' : 'btn btn-outline-primary';
+      b.setAttribute('aria-pressed', String(actual));
+    }
+  }
+  if (puedeEditar) {
+    for (const [vista, texto] of [['catalogo','Existencias'],['alta','Agregar producto']]) {
+      const boton = elemento('button', nav, texto);
+      boton.type = 'button';
+      boton.dataset.vistaProducto = vista;
+      boton.onclick = () => cambiarAlta(vista === 'alta');
+    }
+    editor(alta);
+    cambiarAlta(false);
+  } else nav.hidden = true;
+  const header = elemento('div', catalogo, '', 'd-flex flex-wrap justify-content-between gap-2 align-items-center mb-3');
   elemento('h2', header, 'Productos', 'h5 mb-0');
   const refresh = elemento('button', header, 'Actualizar inventario', 'btn btn-outline-light btn-sm');
   refresh.type = 'button';
@@ -52,19 +75,13 @@ function inventarioLocal(section, empresaId, sucursalId, nombreSucursal, puedeEd
       } finally { boton.disabled = false; }
     };
   }
-  if (puedeEditar) {
-    const details = elemento('details', section, '', 'mb-3');
-    elemento('summary', details, 'Agregar producto');
-    editor(details);
-  } else {
-    elemento('p', section, 'Inventario en solo lectura.', 'muted');
-  }
-  const label = elemento('label', section, 'Buscar por nombre o código', 'form-label d-block');
+  if (!puedeEditar) elemento('p', catalogo, 'Inventario en solo lectura.', 'muted');
+  const label = elemento('label', catalogo, 'Buscar por nombre o código', 'form-label d-block');
   const search = elemento('input', label, '', 'form-control mt-1');
   search.type = 'search';
-  const status = elemento('p', section, '', 'muted small');
+  const status = elemento('p', catalogo, '', 'muted small');
   status.setAttribute('role', 'status');
-  const list = elemento('div', section);
+  const list = elemento('div', catalogo);
   let productos = [];
   let loading;
   search.oninput = mostrar;
@@ -81,7 +98,7 @@ function inventarioLocal(section, empresaId, sucursalId, nombreSucursal, puedeEd
       const code = row.codigo ? row.codigo + ' · ' : '';
       const total = row.existencias === 1 ? '1 unidad' : row.existencias + ' unidades';
       const inactive = row.activo ? '' : ' · Inactivo';
-      elemento('p', entry, code + monedaVenta.format(row.precio_centavos / 100) + ' · ' + total + inactive, 'muted mb-1');
+      elemento('p', entry, code + (row.categoria || 'Sin categoría') + ' · Mayor: ' + (row.precio_mayor_centavos == null ? '—' : monedaVenta.format(row.precio_mayor_centavos / 100)) + ' · Cliente final: ' + monedaVenta.format(row.precio_centavos / 100) + ' · ' + total + inactive, 'muted mb-1');
       if (puedeEditar) {
         const details = elemento('details', entry);
         elemento('summary', details, 'Editar producto');
@@ -110,29 +127,36 @@ function inventarioLocal(section, empresaId, sucursalId, nombreSucursal, puedeEd
     const fields = [
       campo('nombre', 'Nombre del producto', { maxLength: 160 }),
       campo('codigo', 'Código (opcional)', { optional: true, maxLength: 60 }),
-      campo('precio', 'Precio de venta (USD)', { inputMode: 'decimal' }),
-      campo('stock', 'Existencias', { inputMode: 'numeric', pattern: '[0-9]{1,10}', initial: '0' }),
+      campo('categoria', 'Categoría', { maxLength: 100 }),
+      campo('mayor', 'Precio al por mayor (USD)', { inputMode: 'decimal' }),
+      campo('precio', 'Precio al cliente final (USD)', { inputMode: 'decimal' }),
+      campo('stock', 'Stock (cantidad)', { inputMode: 'numeric', pattern: '[0-9]{1,10}', initial: '0' }),
       campo('estado', 'Estado', { options: { disponible: 'Activo', inactivo: 'Inactivo' }, initial: 'disponible' })
     ];
-    const values = row ? { ...row, precio: (row.precio_centavos / 100).toFixed(2), stock: row.existencias,
+    const values = row ? { ...row, mayor: row.precio_mayor_centavos == null ? '' : (row.precio_mayor_centavos / 100).toFixed(2), precio: (row.precio_centavos / 100).toFixed(2), stock: row.existencias,
       estado: row.activo ? 'disponible' : 'inactivo' } : {};
-    formulario(container, row ? 'Datos del producto' : 'Nuevo producto', fields, values, async ({ nombre, codigo, precio, stock, estado }) => {
+    formulario(container, row ? 'Datos del producto' : 'Nuevo producto', fields, values, async ({ nombre, codigo, categoria, mayor, precio, stock, estado }) => {
       const cents = precioEnCentavos(precio);
+      const mayorCentavos = precioEnCentavos(mayor);
       const quantity = Number(stock);
-      if (cents === null || !Number.isInteger(quantity) || quantity < 0 || quantity > 1000000000) {
-        throw new Error('Ingresa un precio mayor que cero y una cantidad entera de existencias.');
+      if (mayorCentavos === null || cents === null || !Number.isInteger(quantity) || quantity < 0 || quantity > 1000000000) {
+        throw new Error('Ingresa ambos precios mayores que cero y una cantidad entera de existencias.');
       }
-      const payload = { nombre, codigo, precio_centavos: cents, existencias: quantity, activo: estado === 'disponible' };
+      const payload = { nombre, codigo, categoria, precio_mayor_centavos: mayorCentavos, precio_centavos: cents, existencias: quantity, activo: estado === 'disponible' };
       if (row) {
         let update = db.from('inventario').update(payload).eq('id', row.id).eq('empresa_id', empresaId).eq('sucursal_id', sucursalId)
           .eq('nombre', row.nombre).eq('existencias', row.existencias)
           .eq('precio_centavos', row.precio_centavos).eq('activo', row.activo);
         update = row.codigo === null ? update.is('codigo', null) : update.eq('codigo', row.codigo);
+        for (const campo of ['categoria', 'precio_mayor_centavos']) {
+          update = row[campo] === null ? update.is(campo, null) : update.eq(campo, row[campo]);
+        }
         const saved = await resultado(update.select('id').maybeSingle());
         if (!saved) throw new Error('El producto cambió. Pulsa Actualizar inventario y vuelve a editarlo.');
       } else {
         await resultado(db.from('inventario').insert({ ...payload, empresa_id: empresaId, sucursal_id: sucursalId }));
         container.querySelector('form').reset();
+        cambiarAlta(false);
       }
       container.open = false;
       msg(row ? 'Producto actualizado.' : 'Producto agregado al inventario.', 'success');

@@ -1,0 +1,1 @@
+alter table public.inventario add column categoria text check (length(trim(categoria)) between 1 and 100), add column precio_mayor_centavos integer check (precio_mayor_centavos between 1 and 999999999);
