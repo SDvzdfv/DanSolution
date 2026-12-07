@@ -78,10 +78,17 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
   }
 
   function agregarFormulario() {
-    elemento('h2', section, 'Registrar venta', 'h5');
-    const form = elemento('form', section, '', 'border border-secondary rounded p-3 mb-3');
-    const basics = elemento('div', form, '', 'dan-filtros mb-3');
-    const customer = control(basics, 'Cliente (opcional)', 'input');
+    const form = elemento('form', section, '', 'venta-hoja');
+    form.dataset.bsTheme = 'light';
+    const encabezado = elemento('header', form, '', 'venta-encabezado');
+    elemento('h2', encabezado, 'Comprobante de venta');
+    const fecha = elemento('time', encabezado, new Intl.DateTimeFormat('es-EC', {
+      dateStyle: 'medium', timeZone: 'America/Guayaquil'
+    }).format(new Date()));
+    fecha.setAttribute('aria-label', 'Fecha de venta');
+    const basics = elemento('div', form, '', 'venta-datos');
+    const customer = control(basics, 'Cliente', 'input');
+    customer.placeholder = 'Consumidor final';
     customer.maxLength = 160;
     const payment = control(basics, 'Método de pago', 'select');
     for (const [value, label] of Object.entries(pagosVenta)) payment.add(new Option(label, value));
@@ -92,16 +99,24 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
       branch.value = sucursalAsignada;
       branch.disabled = true;
     }
-    const catalog = elemento('button', form, 'Actualizar catálogo', 'btn btn-outline-light btn-sm mb-2');
+    const toolbar = elemento('div', form, '', 'venta-herramientas');
+    elemento('h3', toolbar, 'Detalle de productos');
+    const catalog = elemento('button', toolbar, 'Actualizar catálogo', 'btn btn-sm btn-outline-primary');
     catalog.type = 'button';
-    const availability = elemento('p', form, '', 'muted small');
+    const availability = elemento('p', form, '', 'venta-aviso');
     availability.setAttribute('role', 'status');
-    const list = elemento('div', form);
-    const add = elemento('button', form, 'Agregar línea', 'btn btn-outline-light btn-sm mb-3');
+    const tabla = elemento('div', form, '', 'venta-detalle');
+    const cabecera = elemento('div', tabla, '', 'venta-columnas');
+    cabecera.setAttribute('aria-hidden', 'true');
+    for (const nombre of ['Código', 'Detalle', 'Cantidad', 'V. unitario', 'Importe', '']) elemento('span', cabecera, nombre);
+    const list = elemento('div', tabla);
+    const add = elemento('button', tabla, '+ Agregar producto', 'btn btn-sm btn-outline-primary');
     add.type = 'button';
-    const total = elemento('p', form, '', 'h5');
+    const pie = elemento('div', form, '', 'venta-pie');
+    elemento('span', pie, 'Total a cobrar');
+    const total = elemento('strong', pie);
     total.setAttribute('aria-live', 'polite');
-    const submit = elemento('button', form, 'Guardar venta', 'btn btn-primary');
+    const submit = elemento('button', pie, 'Guardar venta', 'btn btn-primary');
     submit.type = 'submit';
     const status = elemento('p', form, '', 'mt-2 mb-0');
     status.setAttribute('role', 'status');
@@ -155,30 +170,41 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
     function actualizarTotal() {
       const amount = lines.reduce((sum, line) => {
         const { cantidad, precio_centavos } = valoresLinea(line);
-        return sum + (Number.isInteger(cantidad) && cantidad >= 1 && cantidad <= 100000 ? cantidad * (precio_centavos || 0) : 0);
+        const parcial = (Number.isInteger(cantidad) && cantidad >= 1 && cantidad <= 100000 ? cantidad * (precio_centavos || 0) : 0);
+        line.codigo.textContent = products.get(line.product.value)?.codigo || '—';
+        line.unitario.textContent = monedaVenta.format((precio_centavos || 0) / 100);
+        line.importe.textContent = monedaVenta.format(parcial / 100);
+        return sum + parcial;
       }, 0);
-      total.textContent = 'Total ' + monedaVenta.format(amount / 100);
+      total.textContent = monedaVenta.format(amount / 100);
       add.disabled = lines.length >= 50;
       submit.disabled = saving || refreshing || !products.size;
       for (const line of lines) line.remove.disabled = lines.length === 1;
     }
 
     function nuevaLinea(focus = false) {
-      const group = elemento('fieldset', list, '', 'border-top border-secondary py-2 mb-2');
-      elemento('legend', group, 'Producto', 'h6');
-      const fields = elemento('div', group, '', 'dan-filtros mb-2');
-      const product = control(fields, 'Producto del inventario', 'select');
+      const group = elemento('fieldset', list, '', 'venta-fila');
+      elemento('legend', group, 'Producto', 'visually-hidden');
+      function dato(nombre) {
+        const cell = elemento('div', group, '', 'venta-celda');
+        elemento('small', cell, nombre);
+        return elemento('span', cell);
+      }
+      const codigo = dato('Código');
+      const product = control(group, 'Producto del inventario', 'select');
       product.required = true;
       opcionesProducto(product);
-      const quantity = control(fields, 'Cantidad', 'input');
+      const quantity = control(group, 'Cantidad', 'input');
       quantity.type = 'number';
       quantity.min = 1;
       quantity.max = 100000;
       quantity.value = 1;
       quantity.required = true;
-      const remove = elemento('button', group, 'Quitar línea', 'btn btn-outline-light btn-sm');
+      const unitario = dato('V. unitario');
+      const importe = dato('Importe');
+      const remove = elemento('button', group, 'Quitar', 'btn btn-sm btn-outline-secondary');
       remove.type = 'button';
-      const line = { product, quantity, remove };
+      const line = { product, quantity, remove, codigo, unitario, importe };
       lines.push(line);
       remove.onclick = () => {
         if (lines.length === 1) return;

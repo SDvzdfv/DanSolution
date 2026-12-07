@@ -1,0 +1,20 @@
+.venta-hoja{--azul:#194580;background:#fff;color:#192b41;border:1px solid #c7d2df;border-top:5px solid var(--azul);border-radius:8px;padding:clamp(12px,2vw,26px);margin-bottom:24px;color-scheme:light}
+.venta-encabezado,.venta-herramientas,.venta-pie{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.venta-encabezado h2{font-size:1.4rem;font-weight:700;margin:0}
+.venta-encabezado time{font-size:.9rem;color:#465c74}
+.venta-datos{display:grid;grid-template-columns:2fr 1fr 1fr;gap:14px;padding:16px 0 20px;border-bottom:1px solid #ccd6e2}
+.venta-hoja label{font-size:.85rem;color:#334b66;min-width:0}
+.venta-hoja :is(input,select){width:100%;background-color:white;color:#142940;border:1px solid #9caec1;border-radius:5px;padding:8px}
+.venta-herramientas{margin:18px 0 10px}
+.venta-herramientas h3{font-size:1rem;font-weight:650;margin:0}
+.venta-aviso{font-size:.88rem;margin:0 0 8px}
+.venta-detalle{min-height:180px}
+.venta-columnas,.venta-fila{display:grid;grid-template-columns:minmax(55px,.7fr) minmax(120px,3fr) minmax(68px,.75fr) 1fr 1fr auto;gap:10px;align-items:center;padding:8px}
+.venta-columnas{background:var(--azul);color:white;border-radius:4px;font-size:.82rem}
+.venta-fila{border:0;border-bottom:1px solid #dae1e9;margin:0 0 8px;min-width:0}
+.venta-celda{overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.venta-celda small{display:none}
+.venta-pie{border-top:3px solid var(--azul);padding:16px 0 0;margin-top:16px}
+.venta-pie strong{font-size:2rem;margin-left:auto;font-variant-numeric:tabular-nums}
+@media(min-width:801px){.venta-fila label{font-size:0}.venta-fila label :is(select,input){font-size:.95rem;margin:0!important}.venta-columnas,.venta-fila{grid-template-columns:minmax(50px,.7fr) minmax(110px,3fr) minmax(65px,.8fr) 1fr 1fr 65px}}
+@media(max-width:800px){.venta-datos,.venta-fila{grid-template-columns:repeat(2,minmax(0,1fr))}.venta-datos label:first-child,.venta-fila label:first-of-type{grid-column:1/-1}.venta-columnas{display:none}.venta-fila{border:1px solid #ccd6e2;border-radius:6px;padding:12px}.venta-celda small{display:block;color:#465c74}.venta-fila label:first-of-type{grid-row:1}.venta-pie button{width:100%}}
