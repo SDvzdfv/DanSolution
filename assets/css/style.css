@@ -75,3 +75,16 @@ summary { min-height: 44px; padding-block: .625rem; cursor: pointer; }
 }
 
 [hidden] { display: none !important; }
+
+.cupos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: .75rem;
+}
+
+.cupo {
+  background: var(--dan-background);
+  border: 1px solid var(--dan-border);
+  border-radius: .5rem;
+  padding: .75rem;
+}

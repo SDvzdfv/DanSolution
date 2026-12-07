@@ -14,6 +14,37 @@ async function resultado(request) {
   return data;
 }
 
+async function listado(request) {
+  const { data, count, error } = await request;
+  if (error) throw new Error(error.message);
+  return { rows: data, count };
+}
+
+function normalizarBusqueda(value) {
+  return String(value ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+}
+
+function mostrarCupos(parent, license, counts) {
+  const list = elemento('dl', parent, '', 'cupos mb-3');
+  list.setAttribute('aria-label', 'Uso de la licencia');
+  const items = [
+    ['Sucursales', counts.branches, license.limite_sucursales],
+    ['Usuarios activos', counts.users, license.limite_usuarios],
+    ['Empresas administradas', counts.companies, license.limite_empresas]
+  ];
+  for (const [label, used, limit] of items) {
+    if (used === null) continue;
+    const card = elemento('div', list, '', 'cupo');
+    elemento('dt', card, label);
+    elemento('dd', card, used + ' de ' + limit + ' en uso', 'mb-1');
+    const remaining = limit - used;
+    let available = 'Sin cupos disponibles';
+    if (remaining > 0) available = remaining === 1 ? '1 cupo disponible' : remaining + ' cupos disponibles';
+    if (remaining < 0) available = Math.abs(remaining) + ' por encima del límite';
+    elemento('dd', card, available, 'muted small mb-0');
+  }
+}
+
 function elemento(tag, parent, text, className) {
   const node = document.createElement(tag);
   if (text) node.textContent = text;
@@ -90,6 +121,7 @@ async function abrirGestion(user) {
   const isSuper = await resultado(db.rpc('es_superadministrador')) === true;
   $('#roleLabel').textContent = isSuper ? 'Superadministrador' : 'Usuario de empresa';
   const selector = $('#empresaActual');
+  const search = $('#buscarEmpresa');
   const detail = $('#detalleEmpresa');
   const status = $('#estadoLicencia');
   const profile = $('#perfil');
@@ -116,10 +148,31 @@ async function abrirGestion(user) {
       memberships = new Map(rows.map(row => [row.empresa_id, row.rol]));
     }
     empresas = await resultado(db.from('empresas').select('id,nombre,ruc,tipo,estado').order('nombre'));
-    selector.replaceChildren(new Option('Selecciona una empresa', ''));
-    for (const empresa of empresas) selector.add(new Option(empresa.nombre, empresa.id));
-    if (empresas.length) selector.value = selected || empresas[0].id;
+    $('#busquedaEmpresa').hidden = empresas.length < 2;
+    search.value = '';
+    pintarSelector(selected || empresas[0]?.id);
     await mostrarEmpresa();
+  }
+
+  function pintarSelector(selected) {
+    const filter = normalizarBusqueda(search.value);
+    const rows = empresas.filter(empresa => normalizarBusqueda(empresa.nombre).includes(filter)
+      || String(empresa.ruc ?? '').includes(filter));
+    selector.replaceChildren(new Option('Selecciona una empresa', ''));
+    for (const empresa of rows) {
+      selector.add(new Option(empresa.ruc ? empresa.nombre + ' · ' + empresa.ruc : empresa.nombre, empresa.id));
+    }
+    if (rows.some(row => row.id === selected)) selector.value = selected;
+    selector.disabled = rows.length === 0;
+    $('#empresasEncontradas').textContent = rows.length === 1 ? '1 empresa' : rows.length + ' empresas';
+  }
+
+  async function cargarDetalle() {
+    const expected = displayRequest + 1;
+    try { await mostrarEmpresa(); }
+    catch (error) {
+      if (displayRequest === expected) status.textContent = 'No se pudo cargar la empresa: ' + error.message;
+    }
   }
 
   async function mostrarEmpresa() {
@@ -128,18 +181,21 @@ async function abrirGestion(user) {
     status.textContent = '';
     const empresa = empresas.find(row => row.id === selector.value);
     if (!empresa) {
-      status.textContent = empresas.length ? 'Selecciona una empresa.' : 'No tienes empresas asignadas.';
+      status.textContent = !empresas.length ? 'No hay empresas disponibles.'
+        : selector.disabled ? 'No se encontraron empresas con esa búsqueda.' : 'Selecciona una empresa.';
       return;
     }
     const id = empresa.id;
     const manager = isSuper || memberships.get(id) === 'administrador';
     status.textContent = 'Cargando empresa…';
-    const [vigente, license, branches, companies, users] = await Promise.all([
+    const [vigente, license, sucursales, administradas, miembros, activos] = await Promise.all([
       resultado(db.rpc('licencia_vigente', { p_empresa_id: id })),
       resultado(db.from('licencias').select('*').eq('empresa_id', id).maybeSingle()),
-      resultado(db.from('sucursales').select('id,nombre,estado').eq('empresa_id', id).order('nombre')),
-      resultado(db.from('empresas_administradas').select('id,nombre,ruc,estado').eq('empresa_titular_id', id).order('nombre')),
-      manager ? resultado(db.from('usuarios_empresas').select('id,usuario_id,rol,estado').eq('empresa_id', id).order('fecha_creacion')) : []
+      listado(db.from('sucursales').select('id,nombre,estado', { count: 'exact' }).eq('empresa_id', id).order('nombre')),
+      listado(db.from('empresas_administradas').select('id,nombre,ruc,estado', { count: 'exact' }).eq('empresa_titular_id', id).order('nombre')),
+      manager ? resultado(db.from('usuarios_empresas').select('id,usuario_id,rol,estado').eq('empresa_id', id).order('fecha_creacion')) : [],
+      manager ? listado(db.from('usuarios_empresas').select('id', { count: 'exact', head: true })
+        .eq('empresa_id', id).eq('estado', 'activo')) : { count: null }
     ]);
     if (request !== displayRequest) return;
     const write = manager && vigente;
@@ -151,9 +207,8 @@ async function abrirGestion(user) {
       : license.fecha_inicio > new Date().toISOString().slice(0, 10) ? 'Licencia pendiente de inicio' : 'Licencia vencida';
     status.textContent = estado + (vigente ? '' : ' · solo lectura para la empresa');
     if (license && empresa.tipo !== 'demo') {
-      elemento('p', detail, 'Vence ' + license.fecha_vencimiento + ' · '
-        + license.limite_sucursales + ' sucursales · ' + license.limite_usuarios
-        + ' usuarios activos · ' + license.limite_empresas + ' empresas administradas', 'muted');
+      elemento('p', detail, 'Vence el ' + license.fecha_vencimiento, 'muted');
+      mostrarCupos(detail, license, { branches: sucursales.count, users: activos.count, companies: administradas.count });
     }
 
     async function guardar(query, reloadList = false) {
@@ -186,12 +241,12 @@ async function abrirGestion(user) {
     }
 
     const branchFields = [datosEmpresa[0], datosEmpresa[2]];
-    seccion(detail, 'Sucursales', branches, branchFields, {
+    seccion(detail, 'Sucursales', sucursales.rows, branchFields, {
       addLabel: 'Agregar sucursal',
       add: write && (payload => guardar(db.from('sucursales').insert({ ...payload, empresa_id: id }))),
       edit: write && ((row, payload) => guardar(db.from('sucursales').update(payload).eq('id', row.id).eq('empresa_id', id)))
     });
-    seccion(detail, 'Empresas administradas', companies, datosEmpresa, {
+    seccion(detail, 'Empresas administradas', administradas.rows, datosEmpresa, {
       addLabel: 'Agregar empresa administrada',
       add: write && (payload => guardar(db.from('empresas_administradas').insert({ ...payload, empresa_titular_id: id }))),
       edit: write && ((row, payload) => guardar(db.from('empresas_administradas').update(payload).eq('id', row.id).eq('empresa_titular_id', id)))
@@ -232,7 +287,7 @@ async function abrirGestion(user) {
     const userRole = campo('rol', 'Rol', { options: roles, initial: 'usuario' });
     const userState = campo('estado', 'Estado', { options: estadosUsuario, initial: 'activo' });
     const editable = isSuper ? [userRole, userState] : [userState];
-    seccion(detail, 'Usuarios de la empresa', users, [userId, userRole, userState], {
+    seccion(detail, 'Usuarios de la empresa', miembros, [userId, userRole, userState], {
       addLabel: 'Asignar usuario existente',
       addFields: [userId, ...editable],
       editFields: editable,
@@ -242,7 +297,12 @@ async function abrirGestion(user) {
     });
   }
 
-  selector.onchange = () => mostrarEmpresa().catch(error => { status.textContent = error.message; });
+  selector.onchange = cargarDetalle;
+  search.oninput = () => {
+    const selected = selector.value;
+    pintarSelector(selected);
+    if (!selected || selector.value !== selected) void cargarDetalle();
+  };
   if (isSuper) {
     const create = $('#altaEmpresa');
     create.hidden = false;
