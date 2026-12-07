@@ -73,7 +73,8 @@ Deno.serve(async (request) => {
   const metadata = name ? { nombre: name } : {};
   const { data: created, error: createError } = invitation
     ? await admin.auth.admin.inviteUserByEmail(email, { redirectTo: site + "/recuperar.html", data: metadata })
-    : await admin.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: metadata });
+    : await admin.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: metadata,
+        app_metadata: role === "administrador" ? { dan_clave_temporal: true } : {} });
   if (createError || !created.user) {
     if (createError?.code === "email_exists" || createError?.code === "user_already_exists") {
       return reply(409, { message: "El correo ya tiene una cuenta. Usa Asignar usuario existente." });

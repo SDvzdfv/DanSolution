@@ -61,6 +61,40 @@ async function init() {
     if (error) { msg('No se pudo cerrar sesión.', 'danger'); return; }
     location.replace('index.html');
   };
+  const pending = await db.rpc('dan_cambio_inicial_pendiente');
+  if (pending.error) {
+    msg('No se pudo verificar el acceso. Recarga la página para reintentar.', 'danger');
+    return;
+  }
+  if (pending.data) {
+    $('#primerAcceso').hidden = false;
+    $('#nuevaClave').focus();
+    $('#claveInicial').onsubmit = async event => {
+      event.preventDefault();
+      const password = $('#nuevaClave').value;
+      const feedback = $('#estadoClave');
+      if (password !== $('#confirmarClave').value) {
+        feedback.textContent = 'Las contraseñas deben coincidir.';
+        return;
+      }
+      const button = event.currentTarget.querySelector('button');
+      button.disabled = true;
+      try {
+        const { error } = await db.auth.updateUser({ password });
+        if (error) {
+          feedback.textContent = error.code === 'same_password'
+            ? 'Elige una contraseña diferente de la temporal.'
+            : 'No se pudo guardar la contraseña. Revisa la sesión e inténtalo de nuevo.';
+          return;
+        }
+        location.reload();
+      } catch {
+        feedback.textContent = 'No se pudo confirmar el cambio. Revisa tu conexión.';
+      } finally { button.disabled = false; }
+    };
+    return;
+  }
+  $('#panelPrincipal').hidden = false;
   await abrirGestion(session.user);
 }
 document.addEventListener('DOMContentLoaded', () => init().catch(error => msg(error.message, 'danger')));

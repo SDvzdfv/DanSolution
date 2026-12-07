@@ -48,10 +48,23 @@
     </nav>
   </aside>
   <button id="cerrarMenu" class="dan-menu-backdrop" type="button" aria-label="Cerrar menú" tabindex="-1" hidden></button>
-  <main id="panelPrincipal" class="container-fluid dashboard-layout">
+  <div id="message" class="container" role="status" hidden></div>
+  <section id="primerAcceso" class="container py-5" hidden>
+    <form id="claveInicial" class="panel mx-auto" style="max-width:30rem">
+      <h1 class="h4">Cambia tu contraseña inicial</h1>
+      <p>Elige una contraseña personal de al menos 12 caracteres para entrar al panel.</p>
+      <label for="nuevaClave">Nueva contraseña</label>
+      <input id="nuevaClave" class="form-control mb-3" type="password" minlength="12" autocomplete="new-password" required>
+      <label for="confirmarClave">Confirma tu contraseña</label>
+      <input id="confirmarClave" class="form-control mb-3" type="password" minlength="12" autocomplete="new-password" required>
+      <button class="btn btn-primary">Guardar y entrar</button>
+      <p id="estadoClave" class="mt-2" role="status"></p>
+    </form>
+  </section>
+  <main hidden id="panelPrincipal" class="container-fluid dashboard-layout">
     <h1 id="tituloPanel" class="h3" tabindex="-1">Empresas</h1>
     <p class="muted">Sesión: <span id="emailLabel">Cargando...</span> · <span id="roleLabel">Verificando rol...</span></p>
-    <div id="message" role="status" hidden></div>
+
     <section id="perfil" class="panel mb-3" hidden></section>
     <section id="altaResultado" class="panel mb-3" role="status" hidden></section>
     <section id="resumenLicencias" class="panel mb-3" hidden>
@@ -86,6 +99,6 @@
   <script src="assets/js/ventas.js?v=14"></script>
   <script src="assets/js/inventario.js"></script>
   <script src="assets/js/gestion.js?v=15"></script>
-  <script src="assets/js/app.js?v=10"></script>
+  <script src="assets/js/app.js?v=16"></script>
 </body>
 </html>
