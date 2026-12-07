@@ -1,8 +1,7 @@
 # DanSolutions
 
-Frontend conectado al proyecto DanSolutions en Supabase. Para probarlo en local, sirve esta carpeta con Live Server, abre `index.html` e inicia sesión con un usuario existente.
+Aplicación multiempresa con Bootstrap 5 y Supabase. Sirve la carpeta con un servidor estático y abre `index.html`. En el navegador solo se usa la clave publicable de Supabase.
 
-`assets/js/config.js` contiene la URL y la clave publicable del proyecto. Usa únicamente claves publicables en el navegador.
+El superadministrador registra empresas, administra sus licencias y asigna cuentas existentes de Supabase Auth por UUID. Cada administrador gestiona sucursales, empresas administradas y usuarios de su empresa. Las licencias vencidas o deshabilitadas dejan esos módulos en solo lectura. Las empresas demo activas no requieren licencia.
 
-Requiere las tablas empresas y usuarios_empresas, las funciones RPC es_superadministrador y licencia_vigente y permisos RLS existentes. El registro envía nombre, ruc y estado activa; si la base exige otros campos o rechaza el INSERT, revisar el esquema y las políticas sin desactivar RLS. No se han verificado las funciones ni los triggers contra la base real. No incluye migraciones ni copia de la base de datos. El módulo de administración de licencias queda pendiente.
-
+La migración en `supabase/migrations/` amplía el esquema existente. La creación de cuentas de identidad se realiza en Supabase Auth antes de asignarlas desde el panel.
