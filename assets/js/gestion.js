@@ -92,6 +92,18 @@ async function abrirGestion(user) {
   const selector = $('#empresaActual');
   const detail = $('#detalleEmpresa');
   const status = $('#estadoLicencia');
+  const profile = $('#perfil');
+  profile.hidden = false;
+  const passwordDetails = elemento('details', profile);
+  elemento('summary', passwordDetails, 'Cambiar mi contraseña');
+  formulario(passwordDetails, 'Nueva contraseña', [
+    campo('password', 'Contraseña nueva (al menos 12 caracteres)', { type: 'password' })
+  ], {}, async ({ password }) => {
+    await resultado(db.auth.updateUser({ password }));
+    passwordDetails.querySelector('form').reset();
+    passwordDetails.open = false;
+    msg('Contraseña actualizada.', 'success');
+  });
   let empresas = [];
   let memberships = new Map();
   let displayRequest = 0;
@@ -185,6 +197,35 @@ async function abrirGestion(user) {
       edit: write && ((row, payload) => guardar(db.from('empresas_administradas').update(payload).eq('id', row.id).eq('empresa_titular_id', id)))
     });
     if (!manager) return;
+    if (write) {
+      const createUser = elemento('details', detail, '', 'border-top border-secondary pt-3 mb-3');
+      elemento('summary', createUser, 'Crear cuenta de usuario');
+      elemento('p', createUser, 'Confirma el correo con la persona antes de crear la cuenta.', 'muted small');
+      const fields = [campo('email', 'Correo electrónico', { type: 'email', maxLength: 254 })];
+      if (isSuper) fields.push(campo('rol', 'Rol', { options: roles, initial: 'usuario' }));
+      formulario(createUser, 'Cuenta nueva', fields, {}, async payload => {
+        const { data, error } = await db.functions.invoke('dan-crear-usuario', {
+          body: { ...payload, empresa_id: id }
+        });
+        if (error) {
+          const body = await error.context?.json?.().catch(() => null);
+          throw new Error(body?.message || 'No se pudo confirmar el alta. Revisa los usuarios antes de reintentar.');
+        }
+        const result = $('#altaResultado');
+        result.replaceChildren();
+        result.hidden = false;
+        elemento('h2', result, 'Cuenta creada', 'h6');
+        elemento('p', result, 'Correo: ' + payload.email);
+        elemento('p', result, 'Comparte esta contraseña inicial en privado. El usuario puede cambiarla desde su perfil.');
+        elemento('code', result, data.password, 'd-block text-break mb-2');
+        const close = elemento('button', result, 'Ocultar contraseña', 'btn btn-outline-light btn-sm');
+        close.onclick = () => { result.replaceChildren(); result.hidden = true; };
+        if (selector.value === id) {
+          try { await mostrarEmpresa(); }
+          catch { msg('La cuenta se creó. Selecciona la empresa de nuevo para actualizar la lista.', 'warning'); }
+        }
+      });
+    }
     const userId = campo('usuario_id', 'ID del usuario en Supabase Auth', {
       pattern: '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
     });
