@@ -203,7 +203,14 @@ async function abrirGestion(user) {
     const empresa = filtrosPorEmpresa.get(id);
     return empresa[view] ??= {};
   }
+  const guardada = history.state?.danPanel;
+  const anterior = guardada?.usuario === user.id ? guardada : null;
   let panel = 'empresas';
+  function recordarVista() {
+    history.replaceState({ ...history.state, danPanel: {
+      usuario: user.id, panel, empresa: selector.value
+    } }, '');
+  }
   let cajaReportes;
   let vistaVentas;
   let cargarInventario;
@@ -247,10 +254,11 @@ async function abrirGestion(user) {
   }
 
   function seleccionarPanel(next, focus = true) {
-    if (next === 'sucursales' && !isSuper && memberships.get(selector.value)?.rol !== 'administrador') return;
+    if (['usuarios', 'sucursales'].includes(next) && !isSuper && memberships.get(selector.value)?.rol !== 'administrador') return;
     if (['licencias', 'actividad', 'editor'].includes(next) && !isSuper) return;
     if (next === 'licenciaEmpresa' && memberships.get(selector.value)?.rol !== 'administrador') return;
     panel = next;
+    recordarVista();
     for (const button of navButtons) {
       if (button.dataset.panel === (panel === 'editor' ? 'licencias' : panel)) button.setAttribute('aria-current', 'page');
       else button.removeAttribute('aria-current');
@@ -275,9 +283,8 @@ async function abrirGestion(user) {
 
   sidebar.hidden = false;
   menu.hidden = false;
-  seleccionarPanel('empresas', false);
 
-  async function cargarEmpresas(selected) {
+  async function cargarEmpresas(selected, restaurar = false) {
     if (!isSuper) {
       const rows = await resultado(db.from('usuarios_empresas').select('empresa_id,rol,sucursal_id')
         .eq('usuario_id', user.id).eq('estado', 'activo'));
@@ -289,7 +296,14 @@ async function abrirGestion(user) {
       .order('nombre'));
     if (isSuper) pintarResumenLicencias();
     search.value = '';
-    pintarSelector(selected || empresas[0]?.id);
+    const disponible = empresas.some(row => row.id === selected);
+    pintarSelector(disponible ? selected : empresas[0]?.id);
+    if (restaurar) {
+      const destino = anterior && Object.hasOwn(titles, anterior.panel)
+        && (!anterior.empresa || disponible) ? anterior.panel : 'empresas';
+      seleccionarPanel(destino, false);
+      if (panel !== destino) seleccionarPanel('empresas', false);
+    }
     await mostrarEmpresa();
   }
 
@@ -385,6 +399,7 @@ async function abrirGestion(user) {
   }
 
   async function mostrarEmpresa() {
+    recordarVista();
     const request = ++displayRequest;
     cajaReportes = undefined;
     vistaVentas = undefined;
@@ -686,5 +701,5 @@ async function abrirGestion(user) {
       if (alta) $('#altaResultado').scrollIntoView({ block: 'center' });
     });
   }
-  await cargarEmpresas();
+  await cargarEmpresas(anterior?.empresa, true);
 }
