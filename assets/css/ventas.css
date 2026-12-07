@@ -38,3 +38,44 @@
   border-radius: 0;
   padding-inline: clamp(8px, 1vw, 16px);
 }
+
+/* El comprobante mantiene el cobro visible mientras crece el detalle. */
+#panelPrincipal:has(.venta-hoja):has([data-vista="ventas"]:not([hidden])) {
+  height: calc(100dvh - var(--dan-topbar));
+  display: flex;
+  flex-direction: column;
+  padding-block: 4px;
+}
+#panelPrincipal:has([data-vista="ventas"]:not([hidden])) > :is(#tituloPanel, p.muted),
+#gestion:has([data-vista="ventas"]:not([hidden])) > :is(#busquedaEmpresa, label[for="empresaActual"]) { display: none; }
+#gestion:has([data-vista="ventas"]:not([hidden])) > #empresaActual { margin-bottom: 4px !important; }
+#gestion:has([data-vista="ventas"]:not([hidden])) > #estadoLicencia { margin-bottom: 2px; }
+#gestion:has(.venta-hoja):has([data-vista="ventas"]:not([hidden])),
+#detalleEmpresa:has(.venta-hoja):has([data-vista="ventas"]:not([hidden])),
+[data-vista="ventas"]:not([hidden]):has(.venta-hoja),
+#gestion .venta-hoja,
+.venta-detalle {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+[data-vista="ventas"]:not([hidden]):has(.venta-hoja) { padding-top: 0 !important; margin-bottom: 0 !important; border: 0 !important; }
+#gestion .venta-hoja { margin: 0; padding-block: 6px; }
+.venta-datos { padding-block: 4px; gap: 6px; }
+.venta-herramientas { margin: 4px 0; }
+.venta-detalle > div:not(.venta-columnas) { flex: 1; min-height: 0; overflow-y: auto; }
+.venta-detalle > button { align-self: flex-start; margin-block: 3px; }
+.venta-pie { padding-top: 4px; margin-top: 0; gap: 8px; }
+.venta-hoja p:empty { display: none; }
+@media(max-width:800px) {
+  .venta-encabezado h2 { font-size: 1.1rem; }
+  .venta-fila { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 4px; padding: 5px; }
+  .venta-fila label:first-of-type { grid-column: 1/-1; }
+  .venta-pie button { width: auto; }
+  .venta-pie strong { font-size: 1.4rem; }
+  .venta-hoja :is(select,input) { padding-block: 4px; }
+}
+@media(max-height:540px) {
+  #gestion .venta-hoja { min-height: 20rem; }
+}
