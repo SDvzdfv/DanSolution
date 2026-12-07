@@ -84,3 +84,13 @@
 .venta-buscador label { width: 100%; }
 .venta-coincidencia { display: block; width: 100%; text-align: left; color: #193958; background: #fff; border: 0; border-bottom: 1px solid #cbd6df; padding: 6px 8px; font-size: .85rem; }
 .venta-coincidencia:hover, .venta-coincidencia:focus-visible { background: #e6eff9; }
+
+body[data-page="dashboard"]:has([data-panel="ventas"][aria-current="page"]) {
+  --dan-topbar: 3rem;
+}
+body:has([data-panel="ventas"][aria-current="page"]) .dan-topbar {
+  padding-block: 0;
+}
+body:has([data-panel="ventas"][aria-current="page"]) .dan-topbar .brand {
+  font-size: 1rem !important;
+}
