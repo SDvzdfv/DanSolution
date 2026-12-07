@@ -20,7 +20,7 @@
       }
       const account = data.session.user.id;
       history.replaceState(null, '', location.pathname);
-      status.textContent = 'Define una contraseña de al menos 12 caracteres.';
+      status.textContent = 'Define una contraseña de al menos 8 caracteres.';
       form.hidden = false;
       form.onsubmit = async event => {
         event.preventDefault();

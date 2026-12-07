@@ -184,8 +184,9 @@ async function abrirGestion(user) {
   const passwordDetails = elemento('details', profile);
   elemento('summary', passwordDetails, 'Cambiar mi contraseña');
   formulario(passwordDetails, 'Nueva contraseña', [
-    campo('password', 'Contraseña nueva (al menos 12 caracteres)', { type: 'password' })
+    campo('password', 'Contraseña nueva (al menos 8 caracteres)', { type: 'password' })
   ], {}, async ({ password }) => {
+    if (password.length < 8) throw new Error("La contraseña debe tener al menos 8 caracteres.");
     await resultado(db.auth.updateUser({ password }));
     passwordDetails.querySelector('form').reset();
     passwordDetails.open = false;
