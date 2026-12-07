@@ -94,17 +94,17 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
     customer.maxLength = 160;
     const payment = control(basics, 'Método de pago', 'select');
     for (const [value, label] of Object.entries(pagosVenta)) payment.add(new Option(label, value));
-    const branch = control(basics, vendedor ? 'Sucursal asignada' : 'Sucursal (opcional)', 'select');
-    branch.add(new Option('Sin sucursal', ''));
+    const branch = control(basics, vendedor ? 'Sucursal asignada' : 'Sucursal', 'select');
+    branch.required = true;
+    branch.add(new Option('Selecciona una sucursal', ''));
     for (const row of sucursales.filter(row => row.estado === 'activa')) branch.add(new Option(row.nombre, row.id));
+    if (!vendedor && branch.options.length === 2) branch.selectedIndex = 1;
     if (vendedor) {
       branch.value = sucursalAsignada;
       branch.disabled = true;
     }
     const toolbar = elemento('div', form, '', 'venta-herramientas');
     elemento('h3', toolbar, 'Detalle de productos');
-    const catalog = elemento('button', toolbar, 'Actualizar catálogo', 'btn btn-sm btn-outline-primary');
-    catalog.type = 'button';
     const availability = elemento('p', form, '', 'venta-aviso');
     availability.setAttribute('role', 'status');
     const tabla = elemento('div', form, '', 'venta-detalle');
@@ -154,14 +154,16 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
       if (encontrados.length > 8) elemento('small', resultados, 'Escribe más letras para afinar la búsqueda.');
     }
 
+    let consulta = 0;
     async function actualizarProductos() {
-      if (refreshing) return;
+      const actual = ++consulta;
       refreshing = true;
-      catalog.disabled = true;
+
       availability.textContent = 'Consultando productos…';
       actualizarTotal();
       try {
-        const rows = await consultarInventario(empresaId);
+        const rows = branch.value ? await consultarInventario(empresaId, branch.value) : [];
+        if (actual !== consulta) return;
         products = new Map(rows.filter(product => product.activo && product.existencias > 0)
           .map(product => [product.id, product]));
         for (const line of lines) {
@@ -171,12 +173,15 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
           buscarProducto(line);
         }
         availability.textContent = products.size
-          ? '' : 'No hay productos con existencias. Revisa el apartado Inventario.';
+          ? '' : (branch.value ? 'Sin existencias en esta sucursal.' : 'Selecciona una sucursal.');
       } catch {
-        availability.textContent = 'No se pudo cargar el catálogo. Pulsa Actualizar catálogo para reintentar.';
+        if (actual !== consulta) return;
+        products.clear();
+        availability.textContent = 'No se pudo cargar el catálogo. Vuelve a abrir Ventas para reintentar.';
       } finally {
+        if (actual !== consulta) return;
         refreshing = false;
-        catalog.disabled = false;
+
         actualizarTotal();
       }
     }
@@ -260,7 +265,7 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
 
     nuevaLinea();
     add.onclick = () => nuevaLinea(true);
-    catalog.onclick = actualizarProductos;
+    branch.onchange = () => { products.clear(); actualizarProductos(); };
     form.onsubmit = async event => {
       event.preventDefault();
       if (saving || refreshing) return;
@@ -305,7 +310,7 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
         status.textContent = 'Venta registrada.';
         msg('Venta registrada.', 'success');
         form.reset();
-        if (vendedor) branch.value = sucursalAsignada;
+        branch.value = payload.sucursal_id;
         lines.length = 0;
         list.replaceChildren();
         nuevaLinea();
@@ -313,6 +318,7 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
         await Promise.all([cargar(true), actualizarProductos()]);
       } catch (error) {
         status.textContent = 'No se pudo confirmar la venta: ' + error.message;
+        await actualizarProductos();
       } finally {
         saving = false;
         actualizarTotal();

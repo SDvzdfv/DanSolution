@@ -1,18 +1,38 @@
-async function consultarInventario(empresaId) {
+async function consultarInventario(empresaId, sucursalId) {
   const all = [];
   const size = 500;
   for (let offset = 0; ; offset += size) {
     const page = await resultado(db.from('inventario')
       .select('id,nombre,codigo,precio_centavos,existencias,activo')
-      .eq('empresa_id', empresaId).order('nombre').order('id').range(offset, offset + size - 1));
+      .eq('empresa_id', empresaId).eq('sucursal_id', sucursalId).order('nombre').order('id').range(offset, offset + size - 1));
     all.push(...page);
     if (page.length < size) return all;
   }
 }
 
-function montarInventario(parent, empresaId, puedeEditar) {
+function montarInventario(parent, empresaId, puedeEditar, sucursales) {
   const section = elemento('section', parent, '', 'border-top border-secondary pt-3 mb-4');
   section.dataset.vista = 'inventario';
+  if (!sucursales.length) {
+    elemento('p', section, 'Registra una sucursal para comenzar su inventario.');
+    return;
+  }
+  const label = elemento('label', section, 'Inventario de la sucursal', 'form-label');
+  const selector = elemento('select', label, '', 'form-select');
+  for (const local of sucursales) selector.add(new Option(local.nombre, local.id));
+  const contenido = elemento('div', section);
+  let cargar;
+  function seleccionar() {
+    contenido.replaceChildren();
+    const local = sucursales.find(s => s.id === selector.value);
+    cargar = inventarioLocal(contenido, empresaId, local.id, puedeEditar && local.estado === 'activa');
+  }
+  seleccionar();
+  selector.onchange = () => { seleccionar(); void cargar(); };
+  return () => cargar();
+}
+
+function inventarioLocal(section, empresaId, sucursalId, puedeEditar) {
   const header = elemento('div', section, '', 'd-flex flex-wrap justify-content-between gap-2 align-items-center mb-3');
   elemento('h2', header, 'Productos', 'h5 mb-0');
   const refresh = elemento('button', header, 'Actualizar inventario', 'btn btn-outline-light btn-sm');
@@ -60,7 +80,7 @@ function montarInventario(parent, empresaId, puedeEditar) {
     if (loading) return loading;
     refresh.disabled = true;
     status.textContent = 'Consultando inventario…';
-    loading = consultarInventario(empresaId).then(rows => {
+    loading = consultarInventario(empresaId, sucursalId).then(rows => {
       productos = rows;
       mostrar();
     }).catch(() => {
@@ -90,14 +110,14 @@ function montarInventario(parent, empresaId, puedeEditar) {
       }
       const payload = { nombre, codigo, precio_centavos: cents, existencias: quantity, activo: estado === 'disponible' };
       if (row) {
-        let update = db.from('inventario').update(payload).eq('id', row.id).eq('empresa_id', empresaId)
+        let update = db.from('inventario').update(payload).eq('id', row.id).eq('empresa_id', empresaId).eq('sucursal_id', sucursalId)
           .eq('nombre', row.nombre).eq('existencias', row.existencias)
           .eq('precio_centavos', row.precio_centavos).eq('activo', row.activo);
         update = row.codigo === null ? update.is('codigo', null) : update.eq('codigo', row.codigo);
         const saved = await resultado(update.select('id').maybeSingle());
         if (!saved) throw new Error('El producto cambió. Pulsa Actualizar inventario y vuelve a editarlo.');
       } else {
-        await resultado(db.from('inventario').insert({ ...payload, empresa_id: empresaId }));
+        await resultado(db.from('inventario').insert({ ...payload, empresa_id: empresaId, sucursal_id: sucursalId }));
         container.querySelector('form').reset();
       }
       container.open = false;
