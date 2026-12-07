@@ -123,9 +123,29 @@ function seccion(parent, title, rows, fields, options = {}) {
     elemento('summary', details, options.addLabel || 'Agregar');
     formulario(details, options.addLabel || 'Nuevo registro', options.addFields || fields, {}, options.add);
   }
-  if (!rows.length) elemento('p', section, 'Sin registros.', 'muted');
-  for (const row of rows) {
-    const article = elemento('article', section, '', 'mb-3');
+  if (!rows.length) {
+    elemento('p', section, 'Sin registros.', 'muted');
+    return;
+  }
+
+  const filters = elemento('div', section, '', 'dan-filtros mb-3');
+  const filter = elemento('label', filters, 'Buscar', 'form-label mb-0');
+  const search = elemento('input', filter, '', 'form-control mt-1');
+  search.type = 'search';
+  search.placeholder = options.searchPlaceholder;
+  search.value = options.filters.termino || '';
+  const selectors = fields.filter(field => field.options).map(field => {
+    const label = elemento('label', filters, field.label, 'form-label mb-0');
+    const select = elemento('select', label, '', 'form-select mt-1');
+    select.add(new Option('Todos', ''));
+    for (const [value, name] of Object.entries(field.options)) select.add(new Option(name, value));
+    select.value = options.filters[field.key] || '';
+    return [field.key, select];
+  });
+  const feedback = elemento('p', section, '', 'muted small');
+  feedback.setAttribute('role', 'status');
+  const entries = rows.map(row => {
+    const article = elemento('article', section, '', 'border-top border-secondary py-2');
     const summary = fields.map(f => f.options?.[row[f.key]] || row[f.key]).filter(Boolean).join(' · ');
     elemento('p', article, summary, 'mb-1 text-break');
     if (options.edit && (!options.canEdit || options.canEdit(row))) {
@@ -133,7 +153,24 @@ function seccion(parent, title, rows, fields, options = {}) {
       elemento('summary', details, 'Editar');
       formulario(details, 'Editar registro', options.editFields || fields, row, payload => options.edit(row, payload));
     }
+    return { row, article, text: normalizarBusqueda(summary) };
+  });
+
+  function filtrar() {
+    const query = normalizarBusqueda(search.value);
+    options.filters.termino = search.value;
+    selectors.forEach(([key, select]) => { options.filters[key] = select.value; });
+    let visible = 0;
+    for (const { row, article, text } of entries) {
+      article.hidden = !text.includes(query) || selectors.some(([key, select]) => select.value && row[key] !== select.value);
+      if (!article.hidden) visible++;
+    }
+    feedback.textContent = visible ? visible + ' de ' + entries.length + ' registros'
+      : 'No hay registros que coincidan con los filtros.';
   }
+  search.oninput = filtrar;
+  selectors.forEach(([, select]) => { select.onchange = filtrar; });
+  filtrar();
 }
 
 async function abrirGestion(user) {
@@ -157,6 +194,13 @@ async function abrirGestion(user) {
   let empresas = [];
   let memberships = new Map();
   let displayRequest = 0;
+  const filtrosPorEmpresa = new Map();
+
+  function filtrosDe(id, view) {
+    if (!filtrosPorEmpresa.has(id)) filtrosPorEmpresa.set(id, {});
+    const empresa = filtrosPorEmpresa.get(id);
+    return empresa[view] ??= {};
+  }
   let panel = 'empresas';
   const sidebar = $('#menuLateral');
   const menu = $('#menuPanel');
@@ -373,12 +417,16 @@ async function abrirGestion(user) {
     const branchFields = [datosEmpresa[0], datosEmpresa[2]];
     seccion(detail, 'Sucursales', sucursales.rows, branchFields, {
       view: 'sucursales',
+      searchPlaceholder: 'Nombre de sucursal',
+      filters: filtrosDe(id, 'sucursales'),
       addLabel: 'Agregar sucursal',
       add: write && (payload => guardar(db.from('sucursales').insert({ ...payload, empresa_id: id }))),
       edit: write && ((row, payload) => guardar(db.from('sucursales').update(payload).eq('id', row.id).eq('empresa_id', id)))
     });
     seccion(detail, 'Empresas administradas', administradas.rows, datosEmpresa, {
       view: 'administradas',
+      searchPlaceholder: 'Nombre o RUC',
+      filters: filtrosDe(id, 'administradas'),
       addLabel: 'Agregar empresa administrada',
       add: write && (payload => guardar(db.from('empresas_administradas').insert({ ...payload, empresa_titular_id: id }))),
       edit: write && ((row, payload) => guardar(db.from('empresas_administradas').update(payload).eq('id', row.id).eq('empresa_titular_id', id)))
@@ -427,6 +475,8 @@ async function abrirGestion(user) {
     const editable = isSuper ? [userRole, userState] : [userState];
     seccion(detail, 'Usuarios de la empresa', miembros, [userId, userRole, userState], {
       view: 'usuarios',
+      searchPlaceholder: 'ID de usuario',
+      filters: filtrosDe(id, 'usuarios'),
       addLabel: 'Asignar usuario existente',
       addFields: [userId, ...editable],
       editFields: editable,
