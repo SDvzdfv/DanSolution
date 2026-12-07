@@ -466,6 +466,23 @@ async function abrirGestion(user) {
       elemento('summary', details, 'Editar empresa');
       formulario(details, 'Datos de la empresa', datosEmpresa, empresa,
         payload => guardar(db.from('empresas').update(payload).eq('id', id), true));
+      const remove = elemento('button', detail, 'Eliminar empresa', 'btn btn-outline-danger btn-sm mb-3');
+      remove.type = 'button';
+      remove.dataset.vista = 'empresas';
+      remove.onclick = async () => {
+        if (!window.confirm('¿Eliminar la empresa «' + empresa.nombre + '»? Se eliminarán su licencia, sus negocios y las asignaciones de sus cuentas. Las cuentas de acceso se conservarán. Esta acción es permanente.')) return;
+        remove.disabled = true;
+        try {
+          await resultado(db.rpc('dan_eliminar_empresa', { p_id: id, p_nombre: empresa.nombre }));
+        } catch (error) {
+          remove.disabled = false;
+          msg(error.message, 'danger');
+          return;
+        }
+        msg('Empresa eliminada: ' + empresa.nombre, 'success');
+        try { await cargarEmpresas(); }
+        catch { msg('Empresa eliminada. Recarga la página para actualizar la lista.', 'warning'); }
+      };
       if (empresa.tipo !== 'demo') {
         const settings = elemento('details', detail, '', 'mb-3');
         settings.id = 'editorLicencia';
