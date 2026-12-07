@@ -15,8 +15,8 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar) {
   const section = elemento('section', parent, '', 'border-top border-secondary pt-3 mb-4');
   section.dataset.vista = 'ventas';
   const nombres = new Map(sucursales.map(row => [row.id, row.nombre]));
-  if (puedeRegistrar) agregarFormulario();
-  else elemento('p', section, 'Puedes consultar el historial de ventas en modo solo lectura.', 'muted');
+  const actualizarCatalogo = puedeRegistrar ? agregarFormulario() : null;
+  if (!puedeRegistrar) elemento('p', section, 'Puedes consultar el historial de ventas en modo solo lectura.', 'muted');
 
   const header = elemento('div', section, '', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mt-4 mb-2');
   elemento('h2', header, 'Historial de ventas', 'h5 mb-0');
@@ -83,6 +83,10 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar) {
     const branch = control(basics, 'Sucursal (opcional)', 'select');
     branch.add(new Option('Sin sucursal', ''));
     for (const row of sucursales.filter(row => row.estado === 'activa')) branch.add(new Option(row.nombre, row.id));
+    const catalog = elemento('button', form, 'Actualizar catálogo', 'btn btn-outline-light btn-sm mb-2');
+    catalog.type = 'button';
+    const availability = elemento('p', form, '', 'muted small');
+    availability.setAttribute('role', 'status');
     const list = elemento('div', form);
     const add = elemento('button', form, 'Agregar línea', 'btn btn-outline-light btn-sm mb-3');
     add.type = 'button';
@@ -93,13 +97,49 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar) {
     const status = elemento('p', form, '', 'mt-2 mb-0');
     status.setAttribute('role', 'status');
     const lines = [];
+    let products = new Map();
+    let refreshing = false;
+    let saving = false;
     let saleId = crypto.randomUUID();
 
+    function opcionesProducto(input) {
+      const selected = input.value;
+      input.replaceChildren(new Option('Selecciona un producto', ''));
+      for (const product of products.values()) {
+        input.add(new Option(product.nombre + ' · ' + monedaVenta.format(product.precio_centavos / 100)
+          + ' · ' + product.existencias + ' disponibles', product.id));
+      }
+      if (products.has(selected)) input.value = selected;
+    }
+
+    async function actualizarProductos() {
+      if (refreshing) return;
+      refreshing = true;
+      catalog.disabled = true;
+      availability.textContent = 'Consultando productos…';
+      actualizarTotal();
+      try {
+        const rows = await consultarInventario(empresaId);
+        products = new Map(rows.filter(product => product.activo && product.existencias > 0)
+          .map(product => [product.id, product]));
+        lines.forEach(line => opcionesProducto(line.product));
+        availability.textContent = products.size
+          ? '' : 'No hay productos con existencias. Revisa el apartado Inventario.';
+      } catch {
+        availability.textContent = 'No se pudo cargar el catálogo. Pulsa Actualizar catálogo para reintentar.';
+      } finally {
+        refreshing = false;
+        catalog.disabled = false;
+        actualizarTotal();
+      }
+    }
+
     function valoresLinea(line) {
+      const item = products.get(line.product.value);
       return {
-        descripcion: line.description.value.trim(),
+        producto_id: item?.id,
         cantidad: Number(line.quantity.value),
-        precio_centavos: precioEnCentavos(line.price.value)
+        precio_centavos: item?.precio_centavos
       };
     }
 
@@ -110,29 +150,26 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar) {
       }, 0);
       total.textContent = 'Total ' + monedaVenta.format(amount / 100);
       add.disabled = lines.length >= 50;
+      submit.disabled = saving || refreshing || !products.size;
       for (const line of lines) line.remove.disabled = lines.length === 1;
     }
 
     function nuevaLinea(focus = false) {
       const group = elemento('fieldset', list, '', 'border-top border-secondary py-2 mb-2');
-      elemento('legend', group, 'Producto o servicio', 'h6');
+      elemento('legend', group, 'Producto', 'h6');
       const fields = elemento('div', group, '', 'dan-filtros mb-2');
-      const description = control(fields, 'Descripción', 'input');
-      description.maxLength = 160;
-      description.required = true;
+      const product = control(fields, 'Producto del inventario', 'select');
+      product.required = true;
+      opcionesProducto(product);
       const quantity = control(fields, 'Cantidad', 'input');
       quantity.type = 'number';
       quantity.min = 1;
       quantity.max = 100000;
       quantity.value = 1;
       quantity.required = true;
-      const price = control(fields, 'Precio unitario (USD)', 'input');
-      price.inputMode = 'decimal';
-      price.placeholder = '0,00';
-      price.required = true;
       const remove = elemento('button', group, 'Quitar línea', 'btn btn-outline-light btn-sm');
       remove.type = 'button';
-      const line = { description, quantity, price, remove };
+      const line = { product, quantity, remove };
       lines.push(line);
       remove.onclick = () => {
         if (lines.length === 1) return;
@@ -143,20 +180,31 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar) {
       };
       group.addEventListener('input', actualizarTotal);
       actualizarTotal();
-      if (focus) description.focus();
+      if (focus) product.focus();
     }
 
     nuevaLinea();
     add.onclick = () => nuevaLinea(true);
+    catalog.onclick = actualizarProductos;
     form.onsubmit = async event => {
       event.preventDefault();
+      if (saving || refreshing) return;
       const items = lines.map(valoresLinea);
-      if (items.some(({ descripcion, cantidad, precio_centavos }) => !descripcion
-        || !Number.isInteger(cantidad) || cantidad < 1 || cantidad > 100000 || precio_centavos === null)) {
-        status.textContent = 'Completa la descripción, la cantidad y el precio de cada línea.';
-        return;
+      const cantidades = new Map();
+      for (const { producto_id, cantidad } of items) {
+        if (!producto_id || !Number.isInteger(cantidad) || cantidad < 1 || cantidad > 100000) {
+          status.textContent = 'Selecciona un producto e ingresa una cantidad válida en cada línea.';
+          return;
+        }
+        const totalUnits = (cantidades.get(producto_id) || 0) + cantidad;
+        if (totalUnits > products.get(producto_id).existencias) {
+          status.textContent = 'La cantidad supera el stock de ' + products.get(producto_id).nombre + '.';
+          return;
+        }
+        cantidades.set(producto_id, totalUnits);
       }
-      submit.disabled = true;
+      saving = true;
+      actualizarTotal();
       status.textContent = 'Guardando…';
       try {
         const payload = {
@@ -165,7 +213,6 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar) {
         };
         const { error } = await db.from('ventas').insert(payload);
         if (error) {
-          if (error.code !== '23505') throw new Error(error.message);
           const previous = await db.from('ventas').select('cliente,sucursal_id,pago,items').eq('id', saleId)
             .eq('empresa_id', empresaId).eq('creado_por', userId).maybeSingle();
           if (previous.error || !previous.data) throw new Error(error.message);
@@ -187,13 +234,15 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar) {
         list.replaceChildren();
         nuevaLinea();
         saleId = crypto.randomUUID();
-        await cargar(true);
+        await Promise.all([cargar(true), actualizarProductos()]);
       } catch (error) {
         status.textContent = 'No se pudo confirmar la venta: ' + error.message;
       } finally {
-        submit.disabled = false;
+        saving = false;
+        actualizarTotal();
       }
     };
+    return () => { if (!saving) void actualizarProductos(); };
   }
 
   function control(parent, labelText, tag) {
@@ -201,5 +250,8 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar) {
     return elemento(tag, label, '', tag === 'select' ? 'form-select mt-1' : 'form-control mt-1');
   }
 
-  return () => { if (!loaded) void cargar(); };
+  return () => {
+    if (!loaded) void cargar();
+    actualizarCatalogo?.();
+  };
 }

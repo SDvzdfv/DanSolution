@@ -203,6 +203,7 @@ async function abrirGestion(user) {
   }
   let panel = 'empresas';
   let cargarVentas;
+  let cargarInventario;
   const sidebar = $('#menuLateral');
   const menu = $('#menuPanel');
   const backdrop = $('#cerrarMenu');
@@ -236,6 +237,7 @@ async function abrirGestion(user) {
       section.hidden = !section.dataset.vista.split(' ').includes(panel);
     }
     if (panel === 'ventas') cargarVentas?.();
+    if (panel === 'inventario') cargarInventario?.();
   }
 
   function seleccionarPanel(next, focus = true) {
@@ -380,6 +382,7 @@ async function abrirGestion(user) {
   async function mostrarEmpresa() {
     const request = ++displayRequest;
     cargarVentas = undefined;
+    cargarInventario = undefined;
     detail.replaceChildren();
     status.textContent = '';
     const empresa = empresas.find(row => row.id === selector.value);
@@ -467,6 +470,7 @@ async function abrirGestion(user) {
       }
     }
 
+    cargarInventario = montarInventario(detail, id, write);
     cargarVentas = montarVentas(detail, id, user.id, sucursales.rows, vigente && (isSuper || Boolean(role)));
     const branchFields = [datosEmpresa[0], datosEmpresa[2]];
     seccion(detail, 'Sucursales', sucursales.rows, branchFields, {
