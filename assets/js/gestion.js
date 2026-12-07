@@ -26,16 +26,21 @@ function normalizarBusqueda(value) {
 
 function mostrarCupos(parent, license, counts) {
   const list = elemento('dl', parent, '', 'cupos mb-3');
-  list.setAttribute('aria-label', 'Uso de la licencia');
+  list.setAttribute('aria-label', 'Uso de la empresa');
   const items = [
-    ['Sucursales', counts.branches, license.limite_sucursales],
-    ['Usuarios activos', counts.users, license.limite_usuarios],
-    ['Empresas administradas', counts.companies, license.limite_empresas]
+    ['Sucursales', counts.branches, license?.limite_sucursales],
+    ['Usuarios activos', counts.users, license?.limite_usuarios],
+    ['Empresas administradas', counts.companies, license?.limite_empresas]
   ];
   for (const [label, used, limit] of items) {
     if (used === null) continue;
     const card = elemento('div', list, '', 'cupo');
     elemento('dt', card, label);
+    if (limit == null) {
+      elemento('dd', card, used + ' en uso', 'mb-1');
+      elemento('dd', card, 'Sin límite', 'muted small mb-0');
+      continue;
+    }
     elemento('dd', card, used + ' de ' + limit + ' en uso', 'mb-1');
     const remaining = limit - used;
     let available = 'Sin cupos disponibles';
@@ -148,7 +153,7 @@ async function abrirGestion(user) {
       memberships = new Map(rows.map(row => [row.empresa_id, row.rol]));
     }
     empresas = await resultado(db.from('empresas').select('id,nombre,ruc,tipo,estado').order('nombre'));
-    $('#busquedaEmpresa').hidden = empresas.length < 2;
+    $('#busquedaEmpresa').hidden = empresas.length === 0;
     search.value = '';
     pintarSelector(selected || empresas[0]?.id);
     await mostrarEmpresa();
@@ -181,12 +186,15 @@ async function abrirGestion(user) {
     status.textContent = '';
     const empresa = empresas.find(row => row.id === selector.value);
     if (!empresa) {
+      if (!isSuper) $('#roleLabel').textContent = 'Usuario de empresa';
       status.textContent = !empresas.length ? 'No hay empresas disponibles.'
         : selector.disabled ? 'No se encontraron empresas con esa búsqueda.' : 'Selecciona una empresa.';
       return;
     }
     const id = empresa.id;
-    const manager = isSuper || memberships.get(id) === 'administrador';
+    const role = memberships.get(id);
+    const manager = isSuper || role === 'administrador';
+    if (!isSuper) $('#roleLabel').textContent = role === 'administrador' ? 'Administrador de empresa' : 'Usuario de empresa';
     status.textContent = 'Cargando empresa…';
     const [vigente, license, sucursales, administradas, miembros, activos] = await Promise.all([
       resultado(db.rpc('licencia_vigente', { p_empresa_id: id })),
@@ -200,7 +208,7 @@ async function abrirGestion(user) {
     if (request !== displayRequest) return;
     const write = manager && vigente;
     const estado = empresa.estado !== 'activa' ? 'Empresa inactiva'
-      : empresa.tipo === 'demo' ? 'Demo sin cupos'
+      : empresa.tipo === 'demo' ? 'Empresa demo · sin límites'
       : !license ? 'Sin licencia'
       : license.estado === 'suspendida' ? 'Licencia deshabilitada'
       : vigente ? 'Licencia vigente'
@@ -208,7 +216,11 @@ async function abrirGestion(user) {
     status.textContent = estado + (vigente ? '' : ' · solo lectura para la empresa');
     if (license && empresa.tipo !== 'demo') {
       elemento('p', detail, 'Vence el ' + license.fecha_vencimiento, 'muted');
-      mostrarCupos(detail, license, { branches: sucursales.count, users: activos.count, companies: administradas.count });
+    }
+    if (empresa.tipo === 'demo' || license) {
+      mostrarCupos(detail, empresa.tipo === 'demo' ? null : license, {
+        branches: sucursales.count, users: activos.count, companies: administradas.count
+      });
     }
 
     async function guardar(query, reloadList = false) {
