@@ -13,6 +13,11 @@ const reply = (status: number, body: object) =>
   new Response(JSON.stringify(body), { status, headers });
 const uuid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
 
+function generarClave() {
+  return "Aa1!" + Array.from(crypto.getRandomValues(new Uint8Array(18)),
+    byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
 Deno.serve(async (request) => {
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
   if (request.method !== "POST") return reply(405, { message: "Método no permitido." });
@@ -35,6 +40,33 @@ Deno.serve(async (request) => {
   const body = await request.json().catch(() => null);
   const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
   const name = typeof body?.nombre === "string" ? body.nombre.trim().slice(0, 120) : "";
+  if (body?.accion === "crear_empresa") {
+    const { data: allowed, error: accessError } = await session.rpc("es_superadministrador");
+    if (accessError || allowed !== true) return reply(403, { message: "Solo el superadministrador puede registrar empresas." });
+    const empresa = body.empresa;
+    if (!empresa || typeof empresa.nombre !== "string" || !empresa.nombre.trim() || empresa.nombre.length > 200 ||
+        !/^\d{13}$/.test(empresa.ruc) || !["activa","inactiva"].includes(empresa.estado) ||
+        !["demo","cliente"].includes(empresa.tipo) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254)
+      return reply(400, { message: "Revisa los datos de la empresa y el correo." });
+    const admin = createClient(url, adminKey, { auth });
+    const password = generarClave();
+    const account = await admin.auth.admin.createUser({ email, password, email_confirm: true, app_metadata: { dan_clave_temporal: true } });
+    if (account.error || !account.data.user) {
+      const duplicate = ["email_exists","user_already_exists"].includes(account.error?.code || "");
+      return reply(duplicate ? 409 : 400, { message: duplicate ? "Ese correo ya tiene una cuenta. Selecciona Usar cuenta existente." : "No se pudo crear el administrador. Revisa el correo." });
+    }
+    const { data, error, status } = await session.rpc("dan_crear_empresa_administrada", {
+      nombre: empresa.nombre, ruc: empresa.ruc, estado: empresa.estado, tipo: empresa.tipo, correo: email
+    });
+    if (error) {
+      if (error.code && /^[0-9A-Z]{5}$/.test(error.code) && status < 500) {
+        const cleanup = await admin.auth.admin.deleteUser(account.data.user.id);
+        if (!cleanup.error) return reply(400, { message: "No se registró la empresa. Revisa el RUC y los datos antes de reintentar." });
+      }
+      return reply(503, { message: "No se pudo confirmar el registro. Revisa la lista de empresas y la cuenta antes de reintentar." });
+    }
+    return reply(201, { empresa_id: data, password });
+  }
   const invitation = body?.modo === "invitacion";
   const company = body?.empresa_id;
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254 ||
@@ -68,8 +100,7 @@ Deno.serve(async (request) => {
   }
 
   const admin = createClient(url, adminKey, { auth });
-  const password = "Aa1!" + Array.from(crypto.getRandomValues(new Uint8Array(18)),
-    byte => byte.toString(16).padStart(2, "0")).join("");
+  const password = generarClave();
   const metadata = name ? { nombre: name } : {};
   const { data: created, error: createError } = invitation
     ? await admin.auth.admin.inviteUserByEmail(email, { redirectTo: site + "/recuperar.html", data: metadata })

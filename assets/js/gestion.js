@@ -532,27 +532,7 @@ async function abrirGestion(user) {
           throw new Error(body?.message || 'No se pudo confirmar el alta. Revisa el directorio antes de reintentar.');
         }
         if (selector.value !== id) return;
-        const result = $('#altaResultado');
-        result.dataset.empresa = id;
-        result.replaceChildren();
-        result.hidden = false;
-        elemento('h2', result, data.invitation ? 'Invitación enviada' : 'Cuenta creada', 'h6');
-        elemento('p', result, payload.email);
-        if (payload.rol !== 'administrador') elemento('p', result, 'En Vendedores, edita al vendedor y asigna su sucursal para habilitar las ventas.');
-        if (!data.invitation) {
-          elemento('p', result, 'Comparte la contraseña inicial en privado antes de cerrar este aviso.');
-          const reveal = elemento('button', result, 'Mostrar contraseña inicial', 'btn btn-outline-light btn-sm mb-2');
-          reveal.type = 'button';
-          const secret = elemento('code', result, '', 'text-break mb-2');
-          secret.hidden = true;
-          reveal.onclick = () => {
-            secret.hidden = !secret.hidden;
-            secret.textContent = secret.hidden ? '' : data.password;
-            reveal.textContent = secret.hidden ? 'Mostrar contraseña inicial' : 'Ocultar contraseña inicial';
-          };
-        }
-        const close = elemento('button', result, 'Cerrar', 'btn btn-outline-light btn-sm');
-        close.onclick = () => { result.replaceChildren(); result.hidden = true; };
+        mostrarAlta(id, payload.email, payload.rol, data);
         if (selector.value === id) {
           try { await mostrarEmpresa(); }
           catch { msg('La cuenta se creó. Selecciona la empresa de nuevo para actualizar la lista.', 'warning'); }
@@ -595,6 +575,30 @@ async function abrirGestion(user) {
     actualizarVista();
   }
 
+  function mostrarAlta(id, email, rol, data, titulo) {
+    const result = $('#altaResultado');
+    result.dataset.empresa = id;
+    result.replaceChildren();
+    result.hidden = false;
+    elemento('h2', result, titulo || (data.invitation ? 'Invitación enviada' : 'Cuenta creada'), 'h6');
+    elemento('p', result, email);
+    if (rol !== 'administrador') elemento('p', result, 'En Vendedores, edita al vendedor y asigna su sucursal para habilitar las ventas.');
+    if (!data.invitation) {
+      elemento('p', result, 'Comparte la contraseña inicial en privado antes de cerrar este aviso.');
+      const reveal = elemento('button', result, 'Mostrar contraseña inicial', 'btn btn-outline-light btn-sm mb-2');
+      reveal.type = 'button';
+      const secret = elemento('code', result, '', 'text-break mb-2');
+      secret.hidden = true;
+      reveal.onclick = () => {
+        secret.hidden = !secret.hidden;
+        secret.textContent = secret.hidden ? '' : data.password;
+        reveal.textContent = secret.hidden ? 'Mostrar contraseña inicial' : 'Ocultar contraseña inicial';
+      };
+    }
+    const close = elemento('button', result, 'Cerrar', 'btn btn-outline-light btn-sm');
+    close.onclick = () => { result.replaceChildren(); result.hidden = true; };
+  }
+
   selector.onchange = cargarDetalle;
   search.oninput = () => {
     const selected = selector.value;
@@ -606,15 +610,32 @@ async function abrirGestion(user) {
     const create = $('#altaEmpresa');
     const details = elemento('details', create);
     elemento('summary', details, 'Registrar empresa');
-    elemento('p', details, 'Toda empresa necesita un administrador activo. Indica el correo de una cuenta existente. Puedes usar tu propia cuenta.', 'muted');
-    formulario(details, 'Nueva empresa', [...datosEmpresa, campo('correo', 'Correo del administrador responsable', { type: 'email', maxLength: 254 }), campo('tipo', 'Tipo', {
+    elemento('p', details, 'La cuenta nueva recibe una contraseña inicial para administrar esta empresa.', 'muted');
+    formulario(details, 'Nueva empresa', [...datosEmpresa, campo('modoAdmin', 'Administrador responsable', { options: { nueva: 'Crear cuenta con contraseña inicial', existente: 'Usar cuenta existente' }, initial: 'nueva' }), campo('correo', 'Correo del administrador responsable', { type: 'email', maxLength: 254 }), campo('tipo', 'Tipo', {
       options: { cliente: 'Cliente', demo: 'Demo' }, initial: 'cliente'
     })], {}, async payload => {
-      const empresaId = await resultado(db.rpc('dan_crear_empresa_administrada', payload));
+      const { modoAdmin, correo, ...empresa } = payload;
+      let empresaId;
+      let alta;
+      if (modoAdmin === 'nueva') {
+        const { data, error } = await db.functions.invoke('dan-crear-usuario', {
+          body: { accion: 'crear_empresa', email: correo, empresa }
+        });
+        if (error) {
+          const body = await error.context?.json?.().catch(() => null);
+          throw new Error(body?.message || 'No se pudo confirmar el alta. Revisa la lista antes de reintentar.');
+        }
+        alta = data;
+        empresaId = data.empresa_id;
+      } else {
+        empresaId = await resultado(db.rpc('dan_crear_empresa_administrada', { ...empresa, correo }));
+      }
       details.open = false;
       details.querySelector('form').reset();
       msg('Empresa registrada con su administrador.', 'success');
+      if (alta) mostrarAlta(empresaId, correo, 'administrador', alta, 'Empresa y administrador creados');
       await cargarEmpresas(empresaId);
+      if (alta) $('#altaResultado').scrollIntoView({ block: 'center' });
     });
   }
   await cargarEmpresas();
