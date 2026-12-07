@@ -78,9 +78,8 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
   }
 
   function agregarFormulario() {
-    const details = elemento('details', section, '', 'mb-3');
-    elemento('summary', details, 'Registrar venta', 'fw-semibold');
-    const form = elemento('form', details, '', 'border border-secondary rounded p-3');
+    elemento('h2', section, 'Registrar venta', 'h5');
+    const form = elemento('form', section, '', 'border border-secondary rounded p-3 mb-3');
     const basics = elemento('div', form, '', 'dan-filtros mb-3');
     const customer = control(basics, 'Cliente (opcional)', 'input');
     customer.maxLength = 160;
