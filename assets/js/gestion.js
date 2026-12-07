@@ -286,7 +286,6 @@ async function abrirGestion(user) {
       .select(isSuper ? columns + ',licencias(estado,fecha_inicio,fecha_vencimiento)' : columns)
       .order('nombre'));
     if (isSuper) pintarResumenLicencias();
-    $('#busquedaEmpresa').hidden = empresas.length === 0;
     search.value = '';
     pintarSelector(selected || empresas[0]?.id);
     await mostrarEmpresa();
@@ -399,6 +398,11 @@ async function abrirGestion(user) {
       receipt.replaceChildren();
       receipt.hidden = true;
     }
+    const puedeBuscar = isSuper || (empresa ? memberships.get(empresa.id)?.rol === 'administrador'
+      : [...memberships.values()].some(m => m.rol === 'administrador'));
+    $('#busquedaEmpresa').hidden = !puedeBuscar || empresas.length === 0;
+    selector.hidden = !puedeBuscar && empresas.length <= 1;
+    $('label[for="empresaActual"]').hidden = selector.hidden;
     const mostrarLicencia = !isSuper && memberships.get(empresa?.id)?.rol === 'administrador';
     sidebar.querySelector('[data-panel="licenciaEmpresa"]').hidden = !mostrarLicencia;
     if (panel === 'licenciaEmpresa' && !mostrarLicencia) seleccionarPanel('empresas', false);
