@@ -11,10 +11,16 @@ function precioEnCentavos(value) {
   return cents > 0 && cents <= 999999999 ? cents : null;
 }
 
-function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar) {
+function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, sucursalAsignada) {
   const section = elemento('section', parent, '', 'border-top border-secondary pt-3 mb-4');
   section.dataset.vista = 'ventas';
   const nombres = new Map(sucursales.map(row => [row.id, row.nombre]));
+  const vendedor = sucursalAsignada !== undefined;
+  const asignacionActiva = sucursales.some(s => s.id === sucursalAsignada && s.estado === 'activa');
+  if (vendedor && !asignacionActiva) {
+    puedeRegistrar = false;
+    elemento('p', section, 'Pide al administrador que te asigne una sucursal activa para registrar ventas.', 'muted');
+  }
   const actualizarCatalogo = puedeRegistrar ? agregarFormulario() : null;
   if (!puedeRegistrar) elemento('p', section, 'Puedes consultar el historial de ventas en modo solo lectura.', 'muted');
 
@@ -80,9 +86,13 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar) {
     customer.maxLength = 160;
     const payment = control(basics, 'Método de pago', 'select');
     for (const [value, label] of Object.entries(pagosVenta)) payment.add(new Option(label, value));
-    const branch = control(basics, 'Sucursal (opcional)', 'select');
+    const branch = control(basics, vendedor ? 'Sucursal asignada' : 'Sucursal (opcional)', 'select');
     branch.add(new Option('Sin sucursal', ''));
     for (const row of sucursales.filter(row => row.estado === 'activa')) branch.add(new Option(row.nombre, row.id));
+    if (vendedor) {
+      branch.value = sucursalAsignada;
+      branch.disabled = true;
+    }
     const catalog = elemento('button', form, 'Actualizar catálogo', 'btn btn-outline-light btn-sm mb-2');
     catalog.type = 'button';
     const availability = elemento('p', form, '', 'muted small');
@@ -209,7 +219,7 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar) {
       try {
         const payload = {
           id: saleId, empresa_id: empresaId, cliente: customer.value.trim() || null,
-          sucursal_id: branch.value || null, pago: payment.value, items
+          sucursal_id: vendedor ? sucursalAsignada : branch.value || null, pago: payment.value, items
         };
         const { error } = await db.from('ventas').insert(payload);
         if (error) {
@@ -230,6 +240,7 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar) {
         status.textContent = 'Venta registrada.';
         msg('Venta registrada.', 'success');
         form.reset();
+        if (vendedor) branch.value = sucursalAsignada;
         lines.length = 0;
         list.replaceChildren();
         nuevaLinea();

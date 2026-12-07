@@ -271,12 +271,12 @@ async function abrirGestion(user) {
 
   async function cargarEmpresas(selected) {
     if (!isSuper) {
-      const rows = await resultado(db.from('usuarios_empresas').select('empresa_id,rol')
+      const rows = await resultado(db.from('usuarios_empresas').select('empresa_id,rol,sucursal_id')
         .eq('usuario_id', user.id).eq('estado', 'activo'));
-      memberships = new Map(rows.map(row => [row.empresa_id, row.rol]));
+      memberships = new Map(rows.map(row => [row.empresa_id, row]));
     }
     sidebar.querySelector('[data-panel="usuarios"]').hidden =
-      !isSuper && ![...memberships.values()].includes('administrador');
+      !isSuper && ![...memberships.values()].some(member => member.rol === 'administrador');
     const columns = 'id,nombre,ruc,tipo,estado';
     empresas = await resultado(db.from('empresas')
       .select(isSuper ? columns + ',licencias(estado,fecha_inicio,fecha_vencimiento)' : columns)
@@ -393,7 +393,8 @@ async function abrirGestion(user) {
       return;
     }
     const id = empresa.id;
-    const role = memberships.get(id);
+    const membership = memberships.get(id);
+    const role = membership?.rol;
     const manager = isSuper || role === 'administrador';
     if (!isSuper) $('#roleLabel').textContent = role === 'administrador' ? 'Administrador de empresa' : 'Usuario de empresa';
     status.textContent = 'Cargando empresa…';
@@ -402,7 +403,7 @@ async function abrirGestion(user) {
       resultado(db.from('licencias').select('*').eq('empresa_id', id).maybeSingle()),
       listado(db.from('sucursales').select('id,nombre,estado', { count: 'exact' }).eq('empresa_id', id).order('nombre')),
       listado(db.from('empresas_administradas').select('id,nombre,ruc,estado', { count: 'exact' }).eq('empresa_titular_id', id).order('nombre')),
-      manager ? resultado(db.from('usuarios_empresas').select('id,usuario_id,rol,estado').eq('empresa_id', id).order('fecha_creacion')) : [],
+      manager ? resultado(db.from('usuarios_empresas').select('id,usuario_id,rol,estado,sucursal_id').eq('empresa_id', id).order('fecha_creacion')) : [],
       manager ? listado(db.from('usuarios_empresas').select('id', { count: 'exact', head: true })
         .eq('empresa_id', id).eq('estado', 'activo')) : { count: null },
       manager ? db.rpc('dan_directorio_empresa', { p_empresa_id: id }) : { data: [] }
@@ -471,7 +472,7 @@ async function abrirGestion(user) {
     }
 
     cargarInventario = montarInventario(detail, id, write);
-    cargarVentas = montarVentas(detail, id, user.id, sucursales.rows, vigente && (isSuper || Boolean(role)));
+    cargarVentas = montarVentas(detail, id, user.id, sucursales.rows, vigente && (isSuper || Boolean(role)), manager ? undefined : membership?.sucursal_id || null);
     const branchFields = [datosEmpresa[0], datosEmpresa[2]];
     seccion(detail, 'Sucursales', sucursales.rows, branchFields, {
       view: 'sucursales',
@@ -521,6 +522,7 @@ async function abrirGestion(user) {
         result.hidden = false;
         elemento('h2', result, data.invitation ? 'Invitación enviada' : 'Cuenta creada', 'h6');
         elemento('p', result, payload.email);
+        if (payload.rol !== 'administrador') elemento('p', result, 'En Usuarios de la empresa, edita al vendedor y asigna su sucursal para habilitar las ventas.');
         if (!data.invitation) {
           elemento('p', result, 'Comparte esta contraseña inicial en privado. El usuario puede cambiarla desde su perfil.');
           elemento('code', result, data.password, 'd-block text-break mb-2');
@@ -538,18 +540,22 @@ async function abrirGestion(user) {
     });
     const userRole = campo('rol', 'Rol', { options: roles, initial: 'usuario' });
     const userState = campo('estado', 'Estado', { options: estadosUsuario, initial: 'activo' });
-    const editable = isSuper ? [userRole, userState] : [userState];
+    const branchField = campo('sucursal_id', 'Sucursal del vendedor', {
+      options: { '': 'Sin asignar', ...Object.fromEntries(sucursales.rows.filter(s => s.estado === 'activa').map(s => [s.id, s.nombre])) },
+      optional: true
+    });
+    const editable = isSuper ? [userRole, userState, branchField] : [userState, branchField];
     const profiles = new Map((directorio.data || []).map(person => [person.usuario_id, person]));
     const userRows = miembros.map(member => {
       const person = profiles.get(member.usuario_id);
-      return { ...member, nombre: person?.nombre, correo: person?.correo, referencia: person?.correo ? '' : member.usuario_id };
+      return { ...member, sucursalNombre: sucursales.rows.find(s => s.id === member.sucursal_id)?.nombre || 'Sin asignar', nombre: person?.nombre, correo: person?.correo, referencia: person?.correo ? '' : member.usuario_id };
     });
     if (directorio.error) {
       const note = elemento('p', detail, 'El directorio está temporalmente indisponible.', 'muted');
       note.dataset.vista = 'usuarios';
     }
     seccion(detail, 'Usuarios de la empresa', userRows, [
-      campo('nombre', 'Nombre'), campo('correo', 'Correo'), campo('referencia', 'ID'), userRole, userState
+      campo('nombre', 'Nombre'), campo('correo', 'Correo'), campo('referencia', 'ID'), campo('sucursalNombre', 'Sucursal'), userRole, userState
     ], {
       view: 'usuarios',
       searchPlaceholder: 'Nombre, correo o ID',
