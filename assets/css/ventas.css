@@ -18,3 +18,23 @@
 .venta-pie strong{font-size:2rem;margin-left:auto;font-variant-numeric:tabular-nums}
 @media(min-width:801px){.venta-fila label{font-size:0}.venta-fila label :is(select,input){font-size:.95rem;margin:0!important}.venta-columnas,.venta-fila{grid-template-columns:minmax(50px,.7fr) minmax(110px,3fr) minmax(65px,.8fr) 1fr 1fr 65px}}
 @media(max-width:800px){.venta-datos,.venta-fila{grid-template-columns:repeat(2,minmax(0,1fr))}.venta-datos label:first-child,.venta-fila label:first-of-type{grid-column:1/-1}.venta-columnas{display:none}.venta-fila{border:1px solid #ccd6e2;border-radius:6px;padding:12px}.venta-celda small{display:block;color:#465c74}.venta-fila label:first-of-type{grid-row:1}.venta-pie button{width:100%}}
+
+/* La vista de ventas ocupa el espacio disponible junto al menú lateral. */
+#panelPrincipal:has(#gestion:not([hidden]) [data-vista="ventas"]:not([hidden])) {
+  width: 100%;
+  max-width: none;
+  padding-inline: clamp(6px, 1vw, 16px);
+  padding-block: 12px;
+}
+#gestion:has([data-vista="ventas"]:not([hidden])) {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  border-radius: 0;
+}
+#gestion .venta-hoja {
+  border-inline: 0;
+  border-bottom: 0;
+  border-radius: 0;
+  padding-inline: clamp(8px, 1vw, 16px);
+}
