@@ -1,0 +1,37 @@
+:root {
+  color-scheme: light;
+  --dan-background: #f3f6fa;
+  --dan-panel: #fff;
+  --dan-text: #1b3049;
+  --dan-border: #a4b3c5;
+  --dan-focus: #205fb2;
+  --linea: #d7e0eb;
+  --acento: #194c88;
+}
+body { font-family: Inter, system-ui, sans-serif; }
+.dan-topbar { border-bottom-color: var(--linea); box-shadow: 0 2px 8px #263d5c0c; }
+.dan-topbar .brand { color: #123c66; letter-spacing: -.045em; }
+.dan-sidebar { border-color: var(--linea); }
+.dan-sidebar:hover { box-shadow: 5px 0 18px #28436312; }
+.dan-nav-item { color: #334963; font-weight: 550; }
+.dan-nav-item:hover { background: #f1f5fa; border-color: transparent; }
+.dan-nav-item[aria-current="page"] { color: #174b85; background: #e8f1fc; border-color: #ccdff5; box-shadow: inset 3px 0 var(--acento); }
+.dan-nav-icon { color: #456586; }
+#tituloPanel { font-size: clamp(1.5rem, 3vw, 2rem); font-weight: 680; letter-spacing: -.035em; }
+.panel { border-color: var(--linea); border-radius: 14px; box-shadow: 0 3px 18px #28436309; }
+.muted { color: #53657a; }
+.form-label { color: #344b65; font-weight: 550; }
+.form-control, .form-select { background-color: #fff; color: #1b3049; }
+.form-control:focus, .form-select:focus { background-color: #fff; color: #172f4c; box-shadow: 0 0 0 .18rem #2267a923; }
+.form-control::placeholder { color: #68798d; opacity: 1; }
+.form-control:disabled, .form-select:disabled { background-color: #edf2f7; color: #4a5d72; }
+.btn-primary { --bs-btn-bg: var(--acento); --bs-btn-border-color: var(--acento); --bs-btn-hover-bg: #123962; --bs-btn-hover-border-color: #123962; }
+.btn-outline-light { --bs-btn-color: #304f71; --bs-btn-border-color: #a4b7ca; --bs-btn-hover-bg: #e8f1fb; --bs-btn-hover-color: #153a61; --bs-btn-hover-border-color: #7393b4; --bs-btn-active-bg: #dae9f8; --bs-btn-active-color: #153a61; --bs-btn-disabled-color: #566779; --bs-btn-disabled-border-color: #acb8c4; }
+.border-secondary { --bs-border-opacity: 1; border-color: var(--linea) !important; }
+.table { --bs-table-color: var(--dan-text); --bs-table-border-color: var(--linea); }
+.cupo { border: 1px solid var(--linea); border-top: 3px solid #7c9fc7; background: #f7faff; padding: 1rem; }
+.cupo dt { color: #405b78; font-size: .87rem; }
+.cupo dd:first-of-type { font-size: 1.2rem; font-weight: 650; }
+#detalleEmpresa summary, #perfil summary { color: #204b79; }
+#detalleEmpresa li, #listaLicencias li, #listaHistorial li { border-color: var(--linea); }
+#gestion:has([data-vista="ventas"]:not([hidden])) { box-shadow: none; }
