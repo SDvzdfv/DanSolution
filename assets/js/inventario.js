@@ -10,34 +10,48 @@ async function consultarInventario(empresaId, sucursalId) {
   }
 }
 
-function montarInventario(parent, empresaId, puedeEditar, sucursales) {
+function montarInventario(parent, empresaId, puedeEditar, sucursales, manager) {
   const section = elemento('section', parent, '', 'border-top border-secondary pt-3 mb-4');
   section.dataset.vista = 'inventario';
   if (!sucursales.length) {
-    elemento('p', section, 'Registra una sucursal para comenzar su inventario.');
+    elemento('p', section, manager ? 'Registra una sucursal para comenzar su inventario.' : 'Pide al administrador que te asigne una sucursal.');
     return;
   }
   const label = elemento('label', section, 'Inventario de la sucursal', 'form-label');
   const selector = elemento('select', label, '', 'form-select');
+  selector.disabled = !manager;
   for (const local of sucursales) selector.add(new Option(local.nombre, local.id));
   const contenido = elemento('div', section);
   let cargar;
   function seleccionar() {
     contenido.replaceChildren();
     const local = sucursales.find(s => s.id === selector.value);
-    cargar = inventarioLocal(contenido, empresaId, local.id, puedeEditar && local.estado === 'activa');
+    cargar = inventarioLocal(contenido, empresaId, local.id, local.nombre, puedeEditar && local.estado === 'activa');
   }
   seleccionar();
   selector.onchange = () => { seleccionar(); void cargar(); };
   return () => cargar();
 }
 
-function inventarioLocal(section, empresaId, sucursalId, puedeEditar) {
+function inventarioLocal(section, empresaId, sucursalId, nombreSucursal, puedeEditar) {
   const header = elemento('div', section, '', 'd-flex flex-wrap justify-content-between gap-2 align-items-center mb-3');
   elemento('h2', header, 'Productos', 'h5 mb-0');
   const refresh = elemento('button', header, 'Actualizar inventario', 'btn btn-outline-light btn-sm');
   refresh.type = 'button';
   refresh.onclick = cargar;
+  for (const formato of ['Excel', 'PDF']) {
+    const boton = elemento('button', header, 'Descargar ' + formato, 'btn btn-outline-primary btn-sm');
+    boton.type = 'button';
+    boton.onclick = async () => {
+      boton.disabled = true;
+      try {
+        const filas = await consultarInventario(empresaId, sucursalId);
+        await exportarExistencias(formato, nombreSucursal, filas);
+      } catch {
+        status.textContent = 'No se pudo descargar el reporte. Revisa tu conexión e inténtalo de nuevo.';
+      } finally { boton.disabled = false; }
+    };
+  }
   if (puedeEditar) {
     const details = elemento('details', section, '', 'mb-3');
     elemento('summary', details, 'Agregar producto');

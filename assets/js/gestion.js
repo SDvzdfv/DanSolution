@@ -254,7 +254,7 @@ async function abrirGestion(user) {
   }
 
   function seleccionarPanel(next, focus = true) {
-    if (['usuarios', 'sucursales', 'inventario'].includes(next) && !isSuper && memberships.get(selector.value)?.rol !== 'administrador') return;
+    if (['usuarios', 'sucursales'].includes(next) && !isSuper && memberships.get(selector.value)?.rol !== 'administrador') return;
     if (['licencias', 'actividad', 'editor'].includes(next) && !isSuper) return;
     if (next === 'licenciaEmpresa' && memberships.get(selector.value)?.rol !== 'administrador') return;
     panel = next;
@@ -409,9 +409,9 @@ async function abrirGestion(user) {
     const empresa = empresas.find(row => row.id === selector.value);
     const gestionaCuentas = isSuper || memberships.get(empresa?.id)?.rol === 'administrador';
     sidebar.querySelector('[data-panel="usuarios"]').hidden = !gestionaCuentas;
-    sidebar.querySelector('[data-panel="inventario"]').hidden = !gestionaCuentas;
+    sidebar.querySelector('[data-panel="inventario"]').hidden = !empresa;
     sidebar.querySelector('[data-panel="sucursales"]').hidden = !gestionaCuentas;
-    if (!gestionaCuentas && ['usuarios', 'sucursales', 'inventario'].includes(panel)) seleccionarPanel('empresas', false);
+    if (!gestionaCuentas && ['usuarios', 'sucursales'].includes(panel)) seleccionarPanel('empresas', false);
     const receipt = $('#altaResultado');
     if (receipt.dataset.empresa !== empresa?.id) {
       receipt.replaceChildren();
@@ -542,7 +542,7 @@ async function abrirGestion(user) {
       }
     }
 
-    cargarInventario = manager ? montarInventario(detail, id, write, sucursales.rows) : undefined;
+    cargarInventario = montarInventario(detail, id, write, manager ? sucursales.rows : sucursales.rows.filter(s => s.id === membership?.sucursal_id), manager);
     cajaReportes = montarCajaReportes(detail, id, user.id, vigente);
     vistaVentas = montarVentas(detail, id, user.id, sucursales.rows, vigente && (isSuper || Boolean(role)), manager ? undefined : membership?.sucursal_id || null);
     const branchFields = [datosEmpresa[0], datosEmpresa[2]];
