@@ -205,7 +205,7 @@ async function abrirGestion(user) {
   }
   let panel = 'empresas';
   let cajaReportes;
-  let cargarVentas;
+  let vistaVentas;
   let cargarInventario;
   const sidebar = $('#menuLateral');
   const menu = $('#menuPanel');
@@ -241,7 +241,8 @@ async function abrirGestion(user) {
     }
     if (panel === 'caja') cajaReportes?.cargarCaja();
     if (panel === 'reportes') cajaReportes?.cargarReporte();
-    if (panel === 'ventas') cargarVentas?.();
+    if (panel === 'ventas') vistaVentas?.actualizarCatalogo?.();
+    if (panel === 'empresas') vistaVentas?.cargarHistorial();
     if (panel === 'inventario') cargarInventario?.();
   }
 
@@ -386,7 +387,7 @@ async function abrirGestion(user) {
   async function mostrarEmpresa() {
     const request = ++displayRequest;
     cajaReportes = undefined;
-    cargarVentas = undefined;
+    vistaVentas = undefined;
     cargarInventario = undefined;
     detail.replaceChildren();
     status.textContent = '';
@@ -527,7 +528,7 @@ async function abrirGestion(user) {
 
     cargarInventario = montarInventario(detail, id, write);
     cajaReportes = montarCajaReportes(detail, id, user.id, vigente);
-    cargarVentas = montarVentas(detail, id, user.id, sucursales.rows, vigente && (isSuper || Boolean(role)), manager ? undefined : membership?.sucursal_id || null);
+    vistaVentas = montarVentas(detail, id, user.id, sucursales.rows, vigente && (isSuper || Boolean(role)), manager ? undefined : membership?.sucursal_id || null);
     const branchFields = [datosEmpresa[0], datosEmpresa[2]];
     if (manager) seccion(detail, 'Sucursales', sucursales.rows, branchFields, {
       view: 'sucursales',

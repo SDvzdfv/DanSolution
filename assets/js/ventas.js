@@ -22,15 +22,17 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
     elemento('p', section, 'Pide al administrador que te asigne una sucursal activa para registrar ventas.', 'muted');
   }
   const actualizarCatalogo = puedeRegistrar ? agregarFormulario() : null;
-  if (!puedeRegistrar) elemento('p', section, 'Puedes consultar el historial de ventas en modo solo lectura.', 'muted');
+  if (!puedeRegistrar) elemento('p', section, 'Consulta el historial de ventas en Empresas.', 'muted');
 
-  const header = elemento('div', section, '', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mt-4 mb-2');
+  const historial = elemento('section', parent);
+  historial.dataset.vista = 'empresas';
+  const header = elemento('div', historial, '', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mt-4 mb-2');
   elemento('h2', header, 'Historial de ventas', 'h5 mb-0');
   const refresh = elemento('button', header, 'Actualizar', 'btn btn-outline-light btn-sm');
   refresh.type = 'button';
-  const feedback = elemento('p', section, '', 'muted small');
+  const feedback = elemento('p', historial, '', 'muted small');
   feedback.setAttribute('role', 'status');
-  const history = elemento('ul', section, '', 'list-unstyled');
+  const history = elemento('ul', historial, '', 'list-unstyled');
   let pending = false;
   let loaded = false;
   let reloadAfterSave = false;
@@ -286,8 +288,5 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
     return elemento(tag, label, '', tag === 'select' ? 'form-select mt-1' : 'form-control mt-1');
   }
 
-  return () => {
-    if (!loaded) void cargar();
-    actualizarCatalogo?.();
-  };
+  return { actualizarCatalogo, cargarHistorial() { if (!loaded) void cargar(); } };
 }
