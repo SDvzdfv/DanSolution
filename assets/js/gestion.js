@@ -246,6 +246,7 @@ async function abrirGestion(user) {
   }
 
   function seleccionarPanel(next, focus = true) {
+    if (next === 'sucursales' && !isSuper && memberships.get(selector.value)?.rol !== 'administrador') return;
     if (['licencias', 'actividad', 'editor'].includes(next) && !isSuper) return;
     if (next === 'licenciaEmpresa' && memberships.get(selector.value)?.rol !== 'administrador') return;
     panel = next;
@@ -392,7 +393,8 @@ async function abrirGestion(user) {
     const empresa = empresas.find(row => row.id === selector.value);
     const gestionaCuentas = isSuper || memberships.get(empresa?.id)?.rol === 'administrador';
     sidebar.querySelector('[data-panel="usuarios"]').hidden = !gestionaCuentas;
-    if (!gestionaCuentas && panel === 'usuarios') seleccionarPanel('empresas', false);
+    sidebar.querySelector('[data-panel="sucursales"]').hidden = !gestionaCuentas;
+    if (!gestionaCuentas && ['usuarios', 'sucursales'].includes(panel)) seleccionarPanel('empresas', false);
     const receipt = $('#altaResultado');
     if (receipt.dataset.empresa !== empresa?.id) {
       receipt.replaceChildren();
@@ -527,7 +529,7 @@ async function abrirGestion(user) {
     cajaReportes = montarCajaReportes(detail, id, user.id, vigente);
     cargarVentas = montarVentas(detail, id, user.id, sucursales.rows, vigente && (isSuper || Boolean(role)), manager ? undefined : membership?.sucursal_id || null);
     const branchFields = [datosEmpresa[0], datosEmpresa[2]];
-    seccion(detail, 'Sucursales', sucursales.rows, branchFields, {
+    if (manager) seccion(detail, 'Sucursales', sucursales.rows, branchFields, {
       view: 'sucursales',
       searchPlaceholder: 'Nombre de sucursal',
       filters: filtrosDe(id, 'sucursales'),

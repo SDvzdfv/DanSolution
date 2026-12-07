@@ -1,0 +1,1 @@
+alter policy dan_sucursales_lectura on public.sucursales using (exists (select 1 from public.usuarios_empresas m where m.usuario_id=(select auth.uid()) and m.estado='activo' and m.empresa_id=sucursales.empresa_id and m.sucursal_id=sucursales.id));
