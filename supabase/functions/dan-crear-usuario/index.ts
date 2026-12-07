@@ -40,6 +40,11 @@ Deno.serve(async (request) => {
   const body = await request.json().catch(() => null);
   const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
   const name = typeof body?.nombre === "string" ? body.nombre.trim().slice(0, 120) : "";
+  async function preparar(empresa: string | null, datos: object | null, rol: string) {
+    const {data,error} = await session.rpc("dan_preparar_alta", {p_correo:email,p_empresa:empresa,p_datos:datos,p_rol:rol});
+    if(error || !data) throw new Error("No se pudo autorizar el alta.");
+    return data as string;
+  }
   if (body?.accion === "crear_empresa") {
     const { data: allowed, error: accessError } = await session.rpc("es_superadministrador");
     if (accessError || allowed !== true) return reply(403, { message: "Solo el superadministrador puede registrar empresas." });
@@ -50,22 +55,14 @@ Deno.serve(async (request) => {
       return reply(400, { message: "Revisa los datos de la empresa y el correo." });
     const admin = createClient(url, adminKey, { auth });
     const password = generarClave();
-    const account = await admin.auth.admin.createUser({ email, password, email_confirm: true, app_metadata: { dan_clave_temporal: true } });
+    const ticket = await preparar(null, empresa, "administrador");
+    const account = await admin.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: ticket ? { dan_alta: ticket } : {}, app_metadata: { dan_clave_temporal: true } });
     if (account.error || !account.data.user) {
       const duplicate = ["email_exists","user_already_exists"].includes(account.error?.code || "");
       return reply(duplicate ? 409 : 400, { message: duplicate ? "Ese correo ya tiene una cuenta. Selecciona Usar cuenta existente." : "No se pudo crear el administrador. Revisa el correo." });
     }
-    const { data, error, status } = await session.rpc("dan_crear_empresa_administrada", {
-      nombre: empresa.nombre, ruc: empresa.ruc, estado: empresa.estado, tipo: empresa.tipo, correo: email
-    });
-    if (error) {
-      if (error.code && /^[0-9A-Z]{5}$/.test(error.code) && status < 500) {
-        const cleanup = await admin.auth.admin.deleteUser(account.data.user.id);
-        if (!cleanup.error) return reply(400, { message: "No se registró la empresa. Revisa el RUC y los datos antes de reintentar." });
-      }
-      return reply(503, { message: "No se pudo confirmar el registro. Revisa la lista de empresas y la cuenta antes de reintentar." });
-    }
-    return reply(201, { empresa_id: data, password });
+      const row = await session.from("usuarios_empresas").select("empresa_id").eq("usuario_id",account.data.user.id).single();
+      return row.data ? reply(201,{empresa_id:row.data.empresa_id,password}) : reply(503,{message:"Revisa la empresa registrada antes de reintentar."});
   }
   const invitation = body?.modo === "invitacion";
   const company = body?.empresa_id;
@@ -101,7 +98,8 @@ Deno.serve(async (request) => {
 
   const admin = createClient(url, adminKey, { auth });
   const password = generarClave();
-  const metadata = name ? { nombre: name } : {};
+  const ticket = await preparar(company,null,role);
+  const metadata = { ...(name ? { nombre:name } : {}), ...(ticket ? {dan_alta:ticket} : {}) };
   const { data: created, error: createError } = invitation
     ? await admin.auth.admin.inviteUserByEmail(email, { redirectTo: site + "/recuperar.html", data: metadata })
     : await admin.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: metadata,
@@ -115,17 +113,5 @@ Deno.serve(async (request) => {
       : "Supabase no pudo crear la cuenta. Revisa el correo." });
   }
 
-  // La sesión del administrador conserva las políticas y el trigger de cupo.
-  const { error, status } = await session.from("usuarios_empresas").insert({
-    usuario_id: created.user.id, empresa_id: company, rol: role, estado: "activo",
-  });
-  if (error) {
-    // Solo revertir un rechazo explícito de PostgreSQL. Una respuesta ambigua requiere revisión.
-    if (!invitation && (status === 400 || status === 403 || status === 409)) {
-      const { error: cleanupError } = await admin.auth.admin.deleteUser(created.user.id);
-      if (!cleanupError) return reply(409, { message: "Se revirtió el alta. Revisa los cupos y la licencia." });
-    }
-    return reply(503, { message: "El alta quedó incompleta. Revisa la cuenta en Supabase Auth antes de reintentar." });
-  }
   return invitation ? reply(201, { invitation: true }) : reply(201, { password });
 });
