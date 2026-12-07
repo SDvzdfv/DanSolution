@@ -1,1 +1,118 @@
-(()=>{'use strict';const login=document.getElementById('demoLogin');if(login){login.addEventListener('submit',e=>{e.preventDefault();if(login.reportValidity())location.href='dashboard.html'});return}const table=document.getElementById('companiesTable');if(!table)return;const KEY='dansolutions_demo_companies_v2';const addDays=n=>{const d=new Date();d.setDate(d.getDate()+n);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};const today=()=>addDays(0);const seed=[{id:1,name:'Tecnología Andina',owner:'María López',email:'maria@ejemplo.com',branches:3,users:8,active:true,limit:3,expires:addDays(90),licenseEnabled:true},{id:2,name:'Comercial Nova',owner:'Carlos Pérez',email:'carlos@ejemplo.com',branches:2,users:5,active:true,limit:5,expires:addDays(-1),licenseEnabled:true},{id:3,name:'Distribuidora Central',owner:'Ana Torres',email:'ana@ejemplo.com',branches:1,users:3,active:false,limit:1,expires:addDays(60),licenseEnabled:true}];let companies;try{const saved=JSON.parse(localStorage.getItem(KEY));companies=Array.isArray(saved)?saved:seed}catch{companies=seed}const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(companies))}catch{}};const el=(tag,value,cls)=>{const e=document.createElement(tag);e.textContent=String(value);if(cls)e.className=cls;return e};const status=c=>!c.licenseEnabled?'Deshabilitada':c.expires<today()?'Vencida':'Vigente';const writable=c=>c.active&&status(c)==='Vigente';const search=document.getElementById('searchCompany');const licenseTable=document.getElementById('licensesTable');const showLicense=c=>{document.getElementById('licenseId').value=c.id;document.getElementById('licenseCompany').textContent=c.name;document.getElementById('licenseLimit').value=c.limit;document.getElementById('licenseExpiry').value=c.expires;document.getElementById('licenseEnabled').checked=c.licenseEnabled;bootstrap.Modal.getOrCreateInstance(document.getElementById('licenseModal')).show()};function render(){table.replaceChildren();licenseTable.replaceChildren();const q=search.value.toLocaleLowerCase().trim();const found=companies.filter(c=>(c.name+' '+c.owner).toLocaleLowerCase().includes(q));for(const c of found){const tr=document.createElement('tr');const a=document.createElement('td');a.append(el('strong',c.name),el('div',c.email,'text-secondary small'));const b=el('td',c.owner),d=el('td',`${c.branches} / ${c.limit}`);const ls=document.createElement('td');ls.append(el('span',status(c),`badge ${status(c)==='Vigente'?'text-bg-success':'text-bg-secondary'}`));const st=document.createElement('td');st.append(el('span',c.active?'Activa':'Suspendida','badge '+(c.active?'text-bg-success':'text-bg-secondary')));const actions=document.createElement('td');actions.className='text-end';const btn=el('button',c.active?'Suspender':'Activar','btn btn-sm btn-outline-secondary');btn.type='button';btn.addEventListener('click',()=>{c.active=!c.active;save();render()});actions.append(btn);tr.append(a,b,d,ls,st,actions);table.append(tr)}document.getElementById('emptyMessage').classList.toggle('d-none',found.length!==0);for(const c of companies){const tr=document.createElement('tr');const s=status(c);const access=!c.active?'Suspendida':writable(c)?'Operativo':'Solo lectura';const name=el('td',c.name),plan=el('td',c.limit===1?'Básico':c.limit===3?'Profesional':c.limit===5?'Empresarial':'Personalizado'),limit=el('td',`${c.branches} de ${c.limit}`),expiry=el('td',c.expires),accessTd=document.createElement('td'),action=document.createElement('td');accessTd.append(el('span',`${s} · ${access}`,`badge ${writable(c)?'text-bg-success':'text-bg-secondary'}`));action.className='text-end';const btn=el('button','Editar licencia','btn btn-sm btn-outline-secondary');btn.type='button';btn.addEventListener('click',()=>showLicense(c));action.append(btn);tr.append(name,plan,limit,expiry,accessTd,action);licenseTable.append(tr)}document.getElementById('countCompanies').textContent=companies.length;document.getElementById('countBranches').textContent=companies.reduce((n,c)=>n+c.branches,0);document.getElementById('countActive').textContent=companies.filter(c=>c.active).length;document.getElementById('countUsers').textContent=companies.reduce((n,c)=>n+c.users,0)}search.addEventListener('input',render);document.getElementById('newExpiry').value=addDays(365);document.getElementById('companyForm').addEventListener('submit',e=>{e.preventDefault();const f=e.currentTarget;if(!f.reportValidity())return;companies.push({id:Date.now(),name:document.getElementById('companyName').value.trim(),owner:document.getElementById('ownerName').value.trim(),email:document.getElementById('ownerEmail').value.trim(),branches:0,users:1,active:true,limit:Number(document.getElementById('newPlan').value),expires:document.getElementById('newExpiry').value,licenseEnabled:true});save();render();f.reset();document.getElementById('newExpiry').value=addDays(365);bootstrap.Modal.getInstance(document.getElementById('companyModal')).hide()});document.getElementById('licenseForm').addEventListener('submit',e=>{e.preventDefault();const f=e.currentTarget;if(!f.reportValidity())return;const c=companies.find(c=>String(c.id)===document.getElementById('licenseId').value);if(!c)return;const limit=Number(document.getElementById('licenseLimit').value);if(!Number.isInteger(limit)||limit<1||limit>9999){alert('Introduce un límite válido.');return}if(limit<c.branches){alert(`Esta empresa tiene ${c.branches} sucursales. No puedes asignar un límite inferior sin reducirlas primero.`);return}c.limit=limit;c.expires=document.getElementById('licenseExpiry').value;c.licenseEnabled=document.getElementById('licenseEnabled').checked;save();render();bootstrap.Modal.getInstance(document.getElementById('licenseModal')).hide()});document.getElementById('toggleMenu').addEventListener('click',()=>document.getElementById('sidebar').classList.toggle('open'));document.querySelectorAll('.sidebar .nav-link').forEach(a=>a.addEventListener('click',()=>document.getElementById('sidebar').classList.remove('open')));render()})();
+const $ = s => document.querySelector(s);
+const db = window.danDB;
+const msg = (text, type = 'info') => {
+  const el = $('#message');
+  if (el) {
+    el.textContent = text;
+    el.className = `alert alert-${type}`;
+    el.hidden = false;
+  }
+};
+function escapeHTML(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[c]));
+}
+async function init() {
+  if (!window.danReady) {
+    msg('Configura la URL y la clave pública en assets/js/config.js.', 'warning');
+    return;
+  }
+  const { data: { session }, error } = await db.auth.getSession();
+  if (error) { msg(error.message, 'danger'); return; }
+  const page = document.body.dataset.page;
+  if (page === 'login') {
+    if (session) { location.replace('dashboard.html'); return; }
+    $('#loginForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      const btn = $('#loginBtn');
+      btn.disabled = true;
+      const { error } = await db.auth.signInWithPassword({
+        email: $('#email').value.trim(),
+        password: $('#password').value
+      });
+      btn.disabled = false;
+      if (error) {
+        msg('No se pudo iniciar sesión. Revisa las credenciales.', 'danger');
+        return;
+      }
+      location.replace('dashboard.html');
+    });
+    return;
+  }
+  if (!session) { location.replace('index.html'); return; }
+  $('#emailLabel').textContent = session.user.email || 'Usuario';
+  $('#logout').onclick = async () => {
+    const { error } = await db.auth.signOut();
+    if (error) { msg('No se pudo cerrar sesión.', 'danger'); return; }
+    location.replace('index.html');
+  };
+  // La interfaz no concede permisos: las políticas RLS son la autoridad.
+  const [superResult, membershipResult] = await Promise.all([
+    db.rpc('es_superadministrador'),
+    db.from('usuarios_empresas')
+      .select('empresa_id,rol,estado,empresas(nombre,estado)')
+      .eq('usuario_id', session.user.id)
+  ]);
+  if (superResult.error) {
+    msg('No se pudo verificar el rol: ' + superResult.error.message, 'danger');
+    return;
+  }
+  const isSuper = superResult.data === true;
+  $('#roleLabel').textContent = isSuper ? 'Superadministrador' : 'Usuario de empresa';
+  $('#superInfo').hidden = !isSuper;
+  if (isSuper) {
+    const section = $('#superEmpresas');
+    if (section) {
+      section.hidden = false;
+      const form = $('#empresaForm');
+      $('#crearEmpresa').onclick = () => { form.hidden = false; $('#empresaNombre').focus(); };
+      $('#cancelarEmpresa').onclick = () => { form.reset(); form.hidden = true; };
+      form.onsubmit = async event => {
+        event.preventDefault();
+        const nombre = $('#empresaNombre').value.trim();
+        const ruc = $('#empresaRuc').value.trim();
+        if (!nombre || !/^\d{13}$/.test(ruc)) { msg('Ingresa un nombre y un RUC de 13 dígitos.', 'warning'); return; }
+        const btn = $('#guardarEmpresa');
+        btn.disabled = true;
+        try {
+          const {error} = await db.from('empresas').insert({nombre, ruc, estado: 'activa'});
+          if (error) { msg(error.message, 'danger'); return; }
+          sessionStorage.setItem('danEmpresaCreada', '1');
+          location.reload();
+        } catch (error) { msg(error.message, 'danger'); }
+        finally { btn.disabled = false; }
+      };
+      if (sessionStorage.getItem('danEmpresaCreada')) {
+        sessionStorage.removeItem('danEmpresaCreada');
+        msg('Empresa registrada correctamente.', 'success');
+      }
+      const { data, error } = await db.from('empresas')
+        .select('id,nombre,ruc,estado').order('nombre');
+      if (error) {
+        $('#listaEmpresas').innerHTML = '<tr><td colspan="3">No se pudieron cargar las empresas.</td></tr>';
+        msg('Error consultando empresas: ' + error.message, 'warning');
+      } else {
+        const empresas = data || [];
+        $('#totalEmpresas').textContent = `${empresas.length} empresa${empresas.length === 1 ? '' : 's'}`;
+        $('#listaEmpresas').innerHTML = empresas.length
+          ? empresas.map(e => `<tr><td>${escapeHTML(e.nombre)}</td><td>${escapeHTML(e.ruc || '—')}</td><td>${escapeHTML(e.estado)}</td></tr>`).join('')
+          : '<tr><td colspan="3">No hay empresas registradas.</td></tr>';
+      }
+    }
+  }
+  if (membershipResult.error) {
+    msg('No se pudieron consultar las empresas asignadas: ' + membershipResult.error.message, 'warning');
+    return;
+  }
+  const rows = membershipResult.data || [];
+  $('#memberships').innerHTML = rows.length
+    ? rows.map(x => `<tr><td>${escapeHTML(x.empresas?.nombre || x.empresa_id)}</td><td>${escapeHTML(x.rol)}</td><td>${escapeHTML(x.estado)}</td><td class="license" data-id="${escapeHTML(x.empresa_id)}">Consultando...</td></tr>`).join('')
+    : '<tr><td colspan="4">No tienes empresas asignadas o no hay permisos de lectura.</td></tr>';
+  for (const x of rows) {
+    const { data, error } = await db.rpc('licencia_vigente', { p_empresa_id: x.empresa_id });
+    const cell = [...document.querySelectorAll('.license')].find(e => e.dataset.id === x.empresa_id);
+    if (cell) cell.textContent = error ? 'No disponible' : data ? 'Vigente' : 'No vigente · solo lectura';
+  }
+}
+document.addEventListener('DOMContentLoaded', init);

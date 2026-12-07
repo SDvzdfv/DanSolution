@@ -1,0 +1,10 @@
+:root { color-scheme: dark; }
+body { background: #10151d; color: #e5eaf0; font-family: system-ui, sans-serif; }
+.navbar { background: #171e28; }
+.brand { color: #e5eaf0; font-weight: 700; letter-spacing: -.03em; }
+.panel { background: #171e28; border: 1px solid #303b49; border-radius: 12px; padding: 24px; }
+.muted { color: #a6b2c1; }
+.form-control { background: #10151d; border-color: #465364; color: #e5eaf0; }
+.form-control:focus { background: #10151d; color: #fff; }
+.table { --bs-table-bg: transparent; --bs-table-color: #e5eaf0; --bs-table-border-color: #303b49; }
+[hidden] { display: none !important; }

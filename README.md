@@ -1,16 +1,8 @@
-# DanSolutions — módulo de licencias (demostración)
+# DanSolutions
 
-Abre `index.html` con Live Server de VS Code y entra con cualquier correo válido y contraseña de prueba.
+Frontend conectado al proyecto DanSolutions en Supabase. Para probarlo en local, sirve esta carpeta con Live Server, abre `index.html` e inicia sesión con un usuario existente.
 
-## Funciones
-- Alta de empresas con límite de sucursales y vencimiento.
-- Edición y renovación de licencias desde la sección **Licencias**.
-- Estado **Vigente**, **Vencida** o **Deshabilitada**; acceso operativo o de **solo lectura** indicado en pantalla.
-- No permite configurar un límite inferior al número de sucursales existente.
-- Los datos de demostración se guardan en `localStorage` del navegador.
+`assets/js/config.js` contiene la URL y la clave publicable del proyecto. Usa únicamente claves publicables en el navegador.
 
-## IMPORTANTE
-Esta versión es solo un prototipo local: no existe autenticación, base de datos ni bloqueo real de operaciones. El modo de solo lectura es una **indicación visual**, no un control de seguridad. Antes de usarlo con negocios reales, implementar Supabase Auth, políticas RLS, funciones transaccionales que comprueben licencias en servidor y auditoría. No publiques datos reales en este prototipo.
+Requiere las tablas empresas y usuarios_empresas, las funciones RPC es_superadministrador y licencia_vigente y permisos RLS existentes. El registro envía nombre, ruc y estado activa; si la base exige otros campos o rechaza el INSERT, revisar el esquema y las políticas sin desactivar RLS. No se han verificado las funciones ni los triggers contra la base real. No incluye migraciones ni copia de la base de datos. El módulo de administración de licencias queda pendiente.
 
-## Próximo paso
-Definir y aplicar migraciones PostgreSQL para empresas, sucursales y licencias, más RLS y funciones protegidas.
