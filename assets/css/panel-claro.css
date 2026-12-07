@@ -35,3 +35,7 @@ body { font-family: Inter, system-ui, sans-serif; }
 #detalleEmpresa summary, #perfil summary { color: #204b79; }
 #detalleEmpresa li, #listaLicencias li, #listaHistorial li { border-color: var(--linea); }
 #gestion:has([data-vista="ventas"]:not([hidden])) { box-shadow: none; }
+
+body[data-page="dashboard"] { --dan-topbar: 3rem; }
+.dan-topbar { padding-block: 0; }
+.dan-topbar .brand { font-size: 1rem !important; }
