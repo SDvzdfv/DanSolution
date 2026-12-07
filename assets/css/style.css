@@ -88,3 +88,130 @@ summary { min-height: 44px; padding-block: .625rem; cursor: pointer; }
   border-radius: .5rem;
   padding: .75rem;
 }
+
+body[data-page="dashboard"] {
+  --dan-rail: 4.25rem;
+  --dan-sidebar-width: 16rem;
+  --dan-topbar: 4.5rem;
+}
+
+.dan-topbar {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  min-height: var(--dan-topbar);
+  padding: .625rem clamp(.75rem, 2.5vw, 2rem);
+  background: var(--dan-panel);
+  border-bottom: 1px solid #303b49;
+}
+
+.dan-topbar #logout { margin-inline-start: auto; }
+.dan-topbar .brand { min-width: 0; }
+.dan-sidebar {
+  position: fixed;
+  inset: var(--dan-topbar) auto 0 0;
+  z-index: 6;
+  width: var(--dan-rail);
+  overflow: auto;
+  padding: .625rem .5rem;
+  background: var(--dan-panel);
+  border-inline-end: 1px solid #303b49;
+  transition: width .18s ease, transform .18s ease;
+}
+
+.dan-sidebar nav { display: grid; gap: .25rem; }
+.dan-nav-item {
+  display: flex;
+  align-items: center;
+  gap: .625rem;
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: .375rem;
+  text-align: start;
+  color: var(--dan-text);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: .5rem;
+}
+
+.dan-nav-item:hover,
+.dan-nav-item[aria-current="page"] {
+  background: #233750;
+  border-color: #465e7a;
+}
+
+.dan-nav-item:focus-visible { outline-offset: -3px; }
+.dan-nav-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 2.25rem;
+  font-size: 1.25rem;
+  color: var(--dan-focus);
+}
+
+.dan-nav-label {
+  overflow: hidden;
+  white-space: nowrap;
+  opacity: 0;
+}
+
+.dan-sidebar:focus-within .dan-nav-label,
+.dan-sidebar.is-open .dan-nav-label { opacity: 1; }
+.dan-sidebar:focus-within { width: var(--dan-sidebar-width); }
+#panelPrincipal {
+  width: min(100%, 76rem);
+  padding-inline: clamp(.75rem, 3vw, 2.5rem);
+}
+
+#tituloPanel { scroll-margin-top: calc(var(--dan-topbar) + 1rem); }
+#menuPanel, .dan-menu-backdrop { display: none; }
+
+@media (min-width: 768px) {
+  body[data-page="dashboard"] { padding-inline-start: var(--dan-rail); }
+}
+
+@media (min-width: 768px) and (hover: hover) {
+  .dan-sidebar:hover {
+    width: var(--dan-sidebar-width);
+    box-shadow: 10px 0 24px #080c1366;
+  }
+  .dan-sidebar:hover .dan-nav-label { opacity: 1; }
+}
+
+@media (min-width: 768px) and (hover: none) {
+  #menuPanel { display: inline-flex; align-items: center; }
+  .dan-sidebar.is-open { width: var(--dan-sidebar-width); }
+}
+
+@media (max-width: 767.98px) {
+  #menuPanel { display: inline-flex; align-items: center; }
+  .dan-topbar { gap: .5rem; }
+  .dan-topbar .brand { font-size: 1.1rem !important; }
+  .dan-sidebar {
+    inset-block-start: 0;
+    width: min(85vw, var(--dan-sidebar-width));
+    visibility: hidden;
+    transform: translateX(-100%);
+  }
+  .dan-sidebar.is-open {
+    width: min(85vw, var(--dan-sidebar-width));
+    visibility: visible;
+    transform: none;
+  }
+  .dan-menu-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 5;
+    display: block;
+    border: 0;
+    background: #080c13aa;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dan-sidebar { transition: none; }
+}
