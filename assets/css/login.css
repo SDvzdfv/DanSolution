@@ -1,0 +1,110 @@
+body[data-page="login"] {
+  --login-background: #0b252c;
+  --login-accent: #5ee1d5;
+  margin: 0;
+  background: var(--login-background);
+  color: #e2f1ef;
+}
+
+.dan-login {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(2rem, 8vw, 7rem);
+  width: min(100% - 3rem, 67rem);
+  min-height: 100vh;
+  min-height: 100svh;
+  margin-inline: auto;
+  padding-block: clamp(2rem, 7vh, 5rem);
+}
+
+.dan-login-form {
+  justify-self: center;
+  width: min(100%, 21rem);
+}
+
+.dan-login-header { margin-bottom: 2rem; text-align: center; }
+.dan-login-brand {
+  margin: 0 0 .625rem;
+  color: #b0c8ca;
+  font-size: .9375rem;
+  font-weight: 650;
+  letter-spacing: .025em;
+}
+
+.dan-login-header h1 {
+  margin: 0;
+  color: var(--login-accent);
+  font-size: clamp(1.65rem, 3vw, 2.2rem);
+  font-weight: 500;
+}
+
+#loginForm, #recuperarForm { display: grid; gap: .875rem; }
+.dan-login-input,
+.dan-login-button {
+  width: 100%;
+  min-height: 46px;
+  font: inherit;
+  border-radius: 99rem;
+}
+
+.dan-login-input {
+  padding: .65rem 1rem;
+  background: #0c2a30;
+  border: 1px solid #507575;
+  color: #e2f1ef;
+}
+.dan-login-input::placeholder { color: #aac0c2; opacity: 1; }
+
+.dan-login-button {
+  padding: .625rem 1rem;
+  background: #10383b;
+  border: 1px solid #467a79;
+  color: var(--login-accent);
+  font-weight: 650;
+  cursor: pointer;
+}
+.dan-login-button:hover { background: #16494a; }
+.dan-login-button:disabled { opacity: .6; cursor: wait; }
+
+.dan-recovery { margin-top: 1.25rem; }
+.dan-recovery summary { color: var(--login-accent); text-align: center; list-style: none; }
+.dan-recovery summary::-webkit-details-marker { display: none; }
+.dan-recovery summary:hover { text-decoration: underline; }
+#mensajeRecuperar { margin: 0; font-size: .9rem; }
+#mensajeRecuperar:empty { display: none; }
+
+.dan-login :is(input, button, summary):focus-visible {
+  outline: 2px solid var(--login-accent);
+  outline-offset: 3px;
+}
+
+.dan-login-art {
+  position: relative;
+  width: min(100%, 31rem);
+  aspect-ratio: 320 / 282;
+  margin: 0;
+  overflow: hidden;
+  justify-self: center;
+}
+
+.dan-login-art img {
+  position: absolute;
+  inset: -32.6% auto auto -125.625%;
+  display: block;
+  width: 229.6875%;
+  max-width: none;
+  height: auto;
+}
+
+@media (max-width: 680px) {
+  .dan-login {
+    grid-template-columns: 1fr;
+    align-content: center;
+    gap: .75rem;
+    width: min(100% - 2rem, 25rem);
+    padding-block: 1rem 2rem;
+  }
+  .dan-login-art { grid-row: 1; width: clamp(9rem, 42vw, 13rem); }
+  .dan-login-header { margin-bottom: 1.25rem; }
+}

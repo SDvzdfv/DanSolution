@@ -1,10 +1,46 @@
-<!doctype html><html lang="es" data-bs-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DanSolutions</title><link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"><link rel="stylesheet" href="assets/css/style.css"></head><body data-page="login"><main class="container login-layout"><section class="panel login-panel"><h1 class="brand fs-3 mb-1">DanSolutions</h1><p class="muted mb-4">Acceso seguro a tu empresa</p><div id="message" role="status" hidden></div><form id="loginForm"><label for="email" class="form-label">Correo electrónico</label><input id="email" type="email" inputmode="email" autocapitalize="none" autocomplete="username" class="form-control mb-3" required><label for="password" class="form-label">Contraseña</label><input id="password" type="password" autocomplete="current-password" class="form-control mb-4" required><button id="loginBtn" class="btn btn-primary w-100" type="submit">Iniciar sesión</button></form>
-<details class="mt-3">
-  <summary>Olvidé mi contraseña</summary>
-  <form id="recuperarForm">
-    <label for="emailRecuperar" class="form-label">Correo electrónico</label>
-    <input id="emailRecuperar" type="email" autocomplete="email" class="form-control mb-3" required>
-    <button class="btn btn-outline-light w-100" type="submit">Enviar enlace de recuperación</button>
-    <p id="mensajeRecuperar" class="mt-2 mb-0" role="status"></p>
-  </form>
-</details><p class="muted small mt-4 mb-0">Los usuarios se gestionan desde Supabase. No hay registro público de empresas.</p></section></main><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script><script src="assets/js/config.js"></script><script src="assets/js/supabase.js"></script><script src="assets/js/app.js?v=10"></script></body></html>
+<!doctype html>
+<html lang="es" data-bs-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b252c">
+  <title>DanSolutions | Iniciar sesión</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="assets/css/style.css">
+  <link rel="stylesheet" href="assets/css/login.css">
+</head>
+<body data-page="login">
+  <main class="dan-login">
+    <section class="dan-login-form" aria-labelledby="loginTitle">
+      <header class="dan-login-header">
+        <p class="dan-login-brand">DanSolutions</p>
+        <h1 id="loginTitle">Iniciar sesión</h1>
+      </header>
+      <div id="message" role="status" hidden></div>
+      <form id="loginForm">
+        <label for="email" class="visually-hidden">Correo electrónico</label>
+        <input id="email" class="dan-login-input" type="email" inputmode="email" autocapitalize="none" autocomplete="username" placeholder="Correo electrónico" required>
+        <label for="password" class="visually-hidden">Contraseña</label>
+        <input id="password" class="dan-login-input" type="password" autocomplete="current-password" placeholder="Contraseña" required>
+        <button id="loginBtn" class="dan-login-button" type="submit">Entrar</button>
+      </form>
+      <details class="dan-recovery">
+        <summary>Olvidé mi contraseña</summary>
+        <form id="recuperarForm">
+          <label for="emailRecuperar" class="visually-hidden">Correo para recuperar la contraseña</label>
+          <input id="emailRecuperar" type="email" autocomplete="email" class="dan-login-input" placeholder="Correo electrónico" required>
+          <button class="dan-login-button" type="submit">Enviar enlace</button>
+          <p id="mensajeRecuperar" role="status"></p>
+        </form>
+      </details>
+    </section>
+    <figure class="dan-login-art" aria-hidden="true">
+      <img src="assets/img/acceso.webp" alt="" width="735" height="478" fetchpriority="high">
+    </figure>
+  </main>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <script src="assets/js/config.js"></script>
+  <script src="assets/js/supabase.js"></script>
+  <script src="assets/js/app.js?v=10"></script>
+</body>
+</html>
