@@ -50,6 +50,19 @@ function mostrarCupos(parent, license, counts) {
   }
 }
 
+function estadoLicenciaCliente(license, today) {
+  if (!license) return { label: 'Sin licencia', attention: true };
+  if (license.estado === 'suspendida') return { label: 'Deshabilitada', attention: true };
+  if (license.fecha_inicio > today) return { label: 'Pendiente de inicio', attention: false };
+  if (license.fecha_vencimiento < today) return { label: 'Vencida', attention: true };
+  const days = (Date.parse(license.fecha_vencimiento) - Date.parse(today)) / 86400000;
+  if (days <= 30) {
+    const label = days === 0 ? 'Vence hoy' : days === 1 ? 'Vence mañana' : 'Vence en ' + days + ' días';
+    return { label, attention: true };
+  }
+  return { label: 'Vigente', attention: false };
+}
+
 function elemento(tag, parent, text, className) {
   const node = document.createElement(tag);
   if (text) node.textContent = text;
@@ -152,11 +165,50 @@ async function abrirGestion(user) {
         .eq('usuario_id', user.id).eq('estado', 'activo'));
       memberships = new Map(rows.map(row => [row.empresa_id, row.rol]));
     }
-    empresas = await resultado(db.from('empresas').select('id,nombre,ruc,tipo,estado').order('nombre'));
+    const columns = 'id,nombre,ruc,tipo,estado';
+    empresas = await resultado(db.from('empresas')
+      .select(isSuper ? columns + ',licencias(estado,fecha_inicio,fecha_vencimiento)' : columns)
+      .order('nombre'));
+    if (isSuper) pintarResumenLicencias();
     $('#busquedaEmpresa').hidden = empresas.length === 0;
     search.value = '';
     pintarSelector(selected || empresas[0]?.id);
     await mostrarEmpresa();
+  }
+
+  function pintarResumenLicencias() {
+    const today = new Date().toISOString().slice(0, 10);
+    const rows = empresas.filter(empresa => empresa.tipo === 'cliente').map(empresa => {
+      const license = Array.isArray(empresa.licencias) ? empresa.licencias[0] : empresa.licencias;
+      return { empresa, license, ...estadoLicenciaCliente(license, today) };
+    });
+    const focused = $('#filtroLicencias').value === 'atencion';
+    const visible = focused ? rows.filter(row => row.attention) : rows;
+    const list = $('#listaLicencias');
+    list.replaceChildren();
+    $('#totalLicencias').textContent = visible.length
+      ? visible.length + ' de ' + rows.length + ' empresas cliente'
+      : focused && rows.length ? 'No hay licencias que requieran atención.' : 'No hay empresas cliente.';
+    for (const { empresa, license, label } of visible) {
+      const row = elemento('li', list, '', 'd-flex flex-wrap gap-2 align-items-center justify-content-between border-top border-secondary py-2');
+      const details = elemento('div', row);
+      elemento('strong', details, empresa.nombre);
+      const suffix = license ? ' · Vencimiento: ' + license.fecha_vencimiento : '';
+      elemento('div', details, label + suffix, 'muted small');
+      const button = elemento('button', row, license ? 'Gestionar licencia' : 'Crear licencia', 'btn btn-outline-light btn-sm');
+      button.type = 'button';
+      button.setAttribute('aria-label', button.textContent + ' de ' + empresa.nombre);
+      button.onclick = async () => {
+        search.value = '';
+        pintarSelector(empresa.id);
+        await cargarDetalle();
+        if (selector.value !== empresa.id) return;
+        const editor = $('#editorLicencia');
+        if (!editor) return;
+        editor.open = true;
+        editor.querySelector('summary').focus();
+      };
+    }
   }
 
   function pintarSelector(selected) {
@@ -238,6 +290,7 @@ async function abrirGestion(user) {
         payload => guardar(db.from('empresas').update(payload).eq('id', id), true));
       if (empresa.tipo !== 'demo') {
         const settings = elemento('details', detail, '', 'mb-3');
+        settings.id = 'editorLicencia';
         elemento('summary', settings, license ? 'Editar o renovar licencia' : 'Crear licencia');
         formulario(settings, 'Licencia', [
           campo('fecha_inicio', 'Fecha de inicio', { type: 'date', initial: new Date().toISOString().slice(0, 10) }),
@@ -248,7 +301,7 @@ async function abrirGestion(user) {
           campo('estado', 'Estado', { options: { activa: 'Activa', suspendida: 'Deshabilitada' }, initial: 'activa' })
         ], license || {}, payload => guardar(license
           ? db.from('licencias').update(payload).eq('empresa_id', id)
-          : db.from('licencias').insert({ ...payload, empresa_id: id })));
+          : db.from('licencias').insert({ ...payload, empresa_id: id }), true));
       }
     }
 
@@ -316,6 +369,8 @@ async function abrirGestion(user) {
     if (!selected || selector.value !== selected) void cargarDetalle();
   };
   if (isSuper) {
+    $('#resumenLicencias').hidden = false;
+    $('#filtroLicencias').onchange = pintarResumenLicencias;
     const create = $('#altaEmpresa');
     create.hidden = false;
     const details = elemento('details', create);

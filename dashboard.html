@@ -20,6 +20,16 @@
     <div id="message" role="status" hidden></div>
     <section id="perfil" class="mb-3" hidden></section>
     <section id="altaResultado" class="panel mb-3" role="status" hidden></section>
+    <section id="resumenLicencias" class="panel mb-3" hidden>
+      <h2 class="h5">Licencias de clientes</h2>
+      <label for="filtroLicencias" class="form-label">Ver licencias</label>
+      <select id="filtroLicencias" class="form-select mb-3">
+        <option value="atencion">Requieren atención</option>
+        <option value="todas">Todas</option>
+      </select>
+      <p id="totalLicencias" class="muted small" role="status"></p>
+      <ul id="listaLicencias" class="list-unstyled mb-0"></ul>
+    </section>
     <section id="gestion" class="panel" hidden>
       <div id="altaEmpresa" class="mb-4" hidden></div>
       <div id="busquedaEmpresa" class="mb-3" hidden>
@@ -36,7 +46,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
   <script src="assets/js/config.js"></script>
   <script src="assets/js/supabase.js"></script>
-  <script src="assets/js/gestion.js?v=6"></script>
+  <script src="assets/js/gestion.js?v=7"></script>
   <script src="assets/js/app.js"></script>
 </body>
 </html>
