@@ -120,6 +120,7 @@ function seccion(parent, title, rows, fields, options = {}) {
   elemento('h2', section, title, 'h5');
   if (options.add) {
     const details = elemento('details', section, '', 'mb-3');
+    if (options.addFormId) details.id = options.addFormId;
     elemento('summary', details, options.addLabel || 'Agregar');
     formulario(details, options.addLabel || 'Nuevo registro', options.addFields || fields, {}, options.add);
   }
@@ -467,6 +468,17 @@ async function abrirGestion(user) {
       elemento('summary', details, 'Editar empresa');
       formulario(details, 'Datos de la empresa', datosEmpresa, empresa,
         payload => guardar(db.from('empresas').update(payload).eq('id', id), true));
+      const negocios = elemento('button', detail, vigente ? 'Agregar negocio del cliente' : 'Ver negocios del cliente', 'btn btn-primary btn-sm mb-3 me-2');
+      negocios.type = 'button';
+      negocios.dataset.vista = 'empresas';
+      negocios.onclick = () => {
+        seleccionarPanel('administradas');
+        const alta = $('#altaNegocioCliente');
+        if (alta) {
+          alta.open = true;
+          alta.querySelector('input')?.focus();
+        }
+      };
       const remove = elemento('button', detail, 'Eliminar empresa', 'btn btn-outline-danger btn-sm mb-3');
       remove.type = 'button';
       remove.dataset.vista = 'empresas';
@@ -519,6 +531,7 @@ async function abrirGestion(user) {
       searchPlaceholder: 'Nombre o RUC',
       filters: filtrosDe(id, 'administradas'),
       addLabel: 'Agregar negocio',
+      addFormId: 'altaNegocioCliente',
       add: write && (payload => guardar(db.from('empresas_administradas').insert({ ...payload, empresa_titular_id: id }))),
       edit: write && ((row, payload) => guardar(db.from('empresas_administradas').update(payload).eq('id', row.id).eq('empresa_titular_id', id)))
     });
