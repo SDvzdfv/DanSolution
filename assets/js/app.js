@@ -8,11 +8,6 @@ const msg = (text, type = 'info') => {
     el.hidden = false;
   }
 };
-function escapeHTML(s) {
-  return String(s ?? '').replace(/[&<>"']/g, c => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-  }[c]));
-}
 async function init() {
   if (!window.danReady) {
     msg('Configura la URL y la clave pública en assets/js/config.js.', 'warning');
@@ -38,6 +33,25 @@ async function init() {
       }
       location.replace('dashboard.html');
     });
+    const recovery = $('#recuperarForm');
+    recovery.onsubmit = async event => {
+      event.preventDefault();
+      const button = recovery.querySelector('button');
+      const feedback = $('#mensajeRecuperar');
+      button.disabled = true;
+      try {
+        const email = $('#emailRecuperar').value.trim();
+        const redirectTo = new URL('recuperar.html', location.href).href;
+        const { error } = await db.auth.resetPasswordForEmail(email, { redirectTo });
+        feedback.textContent = error
+          ? 'No se pudo solicitar el enlace en este momento.'
+          : 'Si el correo tiene una cuenta habilitada, revisa tu bandeja de entrada.';
+      } catch {
+        feedback.textContent = 'No se pudo conectar. Vuelve a intentarlo.';
+      } finally {
+        button.disabled = false;
+      }
+    };
     return;
   }
   if (!session) { location.replace('index.html'); return; }

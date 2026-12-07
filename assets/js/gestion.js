@@ -30,7 +30,7 @@ function mostrarCupos(parent, license, counts) {
   const items = [
     ['Sucursales', counts.branches, license?.limite_sucursales],
     ['Usuarios activos', counts.users, license?.limite_usuarios],
-    ['Empresas administradas', counts.companies, license?.limite_empresas]
+    ['Negocios del cliente', counts.companies, license?.limite_empresas]
   ];
   for (const [label, used, limit] of items) {
     if (used === null) continue;
@@ -153,7 +153,7 @@ function seccion(parent, title, rows, fields, options = {}) {
       elemento('summary', details, 'Editar');
       formulario(details, 'Editar registro', options.editFields || fields, row, payload => options.edit(row, payload));
     }
-    return { row, article, text: normalizarBusqueda(summary) };
+    return { row, article, text: normalizarBusqueda(summary + ' ' + (options.searchValue?.(row) || '')) };
   });
 
   function filtrar() {
@@ -208,6 +208,8 @@ async function abrirGestion(user) {
   const narrowScreen = window.matchMedia('(max-width: 767.98px)');
   const navButtons = [...sidebar.querySelectorAll('[data-panel]')];
   const titles = { editor: 'Gestionar licencia' };
+  const historial = $('#historial');
+  let historialRequest = 0;
   for (const button of navButtons) titles[button.dataset.panel] = button.querySelector('.dan-nav-label').textContent;
 
   function abrirMenu(open, restoreFocus = false) {
@@ -223,10 +225,11 @@ async function abrirGestion(user) {
   }
 
   function actualizarVista() {
-    const companyPanel = panel !== 'licencias' && panel !== 'perfil';
+    const companyPanel = !['licencias', 'perfil', 'actividad'].includes(panel);
     $('#gestion').hidden = !companyPanel;
     $('#resumenLicencias').hidden = panel !== 'licencias';
     profile.hidden = panel !== 'perfil';
+    historial.hidden = panel !== 'actividad';
     $('#altaEmpresa').hidden = !isSuper || panel !== 'empresas';
     for (const section of detail.querySelectorAll('[data-vista]')) {
       section.hidden = !section.dataset.vista.split(' ').includes(panel);
@@ -234,7 +237,7 @@ async function abrirGestion(user) {
   }
 
   function seleccionarPanel(next, focus = true) {
-    if (next === 'licencias' && !isSuper) return;
+    if (['licencias', 'actividad', 'editor'].includes(next) && !isSuper) return;
     panel = next;
     for (const button of navButtons) {
       if (button.dataset.panel === (panel === 'editor' ? 'licencias' : panel)) button.setAttribute('aria-current', 'page');
@@ -245,6 +248,7 @@ async function abrirGestion(user) {
     abrirMenu(false);
     actualizarVista();
     if (focus) title.focus();
+    if (panel === 'actividad') void cargarHistorial();
   }
 
   for (const button of navButtons) button.onclick = () => seleccionarPanel(button.dataset.panel);
@@ -255,6 +259,7 @@ async function abrirGestion(user) {
   });
   narrowScreen.addEventListener('change', () => abrirMenu(false));
   sidebar.querySelector('[data-panel="licencias"]').hidden = !isSuper;
+  sidebar.querySelector('[data-panel="actividad"]').hidden = !isSuper;
   sidebar.querySelector('[data-panel="licenciaEmpresa"]').hidden = isSuper;
   sidebar.hidden = false;
   menu.hidden = false;
@@ -279,6 +284,39 @@ async function abrirGestion(user) {
     await mostrarEmpresa();
   }
 
+  async function cargarHistorial() {
+    const request = ++historialRequest;
+    const feedback = $('#estadoHistorial');
+    const list = $('#listaHistorial');
+    list.replaceChildren();
+    feedback.textContent = 'Cargando historial…';
+    try {
+      const rows = await resultado(db.from('dan_actividad')
+        .select('id,empresa_id,actor_id,actor_correo,entidad,accion,datos,fecha')
+        .order('fecha', { ascending: false }).order('id', { ascending: false }).limit(50));
+      if (request !== historialRequest) return;
+      feedback.textContent = rows.length ? 'Últimos ' + rows.length + ' cambios registrados.' : 'Todavía no hay cambios registrados.';
+      const names = new Map(empresas.map(empresa => [empresa.id, empresa.nombre]));
+      const format = new Intl.DateTimeFormat('es-EC', {
+        dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Guayaquil'
+      });
+      for (const row of rows) {
+        const li = elemento('li', list, '', 'border-top border-secondary py-2');
+        const license = row.entidad === 'licencias';
+        const title = license ? (row.accion === 'alta' ? 'Licencia creada' : 'Licencia actualizada')
+          : (row.accion === 'alta' ? 'Usuario asignado' : 'Asignación de usuario actualizada');
+        elemento('strong', li, title + ' · ' + (names.get(row.empresa_id) || row.empresa_id));
+        elemento('div', li, format.format(new Date(row.fecha)) + ' · ' + (row.actor_correo || row.actor_id || 'Sistema'), 'muted small');
+        const data = row.datos;
+        const details = license ? 'Vencimiento: ' + data.vence + ' · ' + (data.estado === 'activa' ? 'Activa' : 'Deshabilitada')
+          : 'Usuario: ' + data.usuario_id + ' · ' + (roles[data.rol] || data.rol) + ' · ' + (estadosUsuario[data.estado] || data.estado);
+        elemento('div', li, details, 'small');
+      }
+    } catch (error) {
+      if (request === historialRequest) feedback.textContent = 'No se pudo cargar el historial: ' + error.message;
+    }
+  }
+
   function pintarResumenLicencias() {
     const today = new Date().toISOString().slice(0, 10);
     const rows = empresas.filter(empresa => empresa.tipo === 'cliente').map(empresa => {
@@ -299,6 +337,7 @@ async function abrirGestion(user) {
       const suffix = license ? ' · Vencimiento: ' + license.fecha_vencimiento : '';
       elemento('div', details, label + suffix, 'muted small');
       const button = elemento('button', row, license ? 'Gestionar licencia' : 'Crear licencia', 'btn btn-outline-light btn-sm');
+      button.id = 'abrirLicencia-' + empresa.id;
       button.type = 'button';
       button.setAttribute('aria-label', button.textContent + ' de ' + empresa.nombre);
       button.onclick = async () => {
@@ -352,14 +391,15 @@ async function abrirGestion(user) {
     const manager = isSuper || role === 'administrador';
     if (!isSuper) $('#roleLabel').textContent = role === 'administrador' ? 'Administrador de empresa' : 'Usuario de empresa';
     status.textContent = 'Cargando empresa…';
-    const [vigente, license, sucursales, administradas, miembros, activos] = await Promise.all([
+    const [vigente, license, sucursales, administradas, miembros, activos, directorio] = await Promise.all([
       resultado(db.rpc('licencia_vigente', { p_empresa_id: id })),
       resultado(db.from('licencias').select('*').eq('empresa_id', id).maybeSingle()),
       listado(db.from('sucursales').select('id,nombre,estado', { count: 'exact' }).eq('empresa_id', id).order('nombre')),
       listado(db.from('empresas_administradas').select('id,nombre,ruc,estado', { count: 'exact' }).eq('empresa_titular_id', id).order('nombre')),
       manager ? resultado(db.from('usuarios_empresas').select('id,usuario_id,rol,estado').eq('empresa_id', id).order('fecha_creacion')) : [],
       manager ? listado(db.from('usuarios_empresas').select('id', { count: 'exact', head: true })
-        .eq('empresa_id', id).eq('estado', 'activo')) : { count: null }
+        .eq('empresa_id', id).eq('estado', 'activo')) : { count: null },
+      manager ? db.rpc('dan_directorio_empresa', { p_empresa_id: id }) : { data: [] }
     ]);
     if (request !== displayRequest) return;
     const write = manager && vigente;
@@ -374,6 +414,16 @@ async function abrirGestion(user) {
     usage.dataset.vista = empresa.tipo === 'demo' ? 'empresas licenciaEmpresa editor' : 'empresas licenciaEmpresa';
     if (license && empresa.tipo !== 'demo') {
       elemento('p', usage, 'Vence el ' + license.fecha_vencimiento, 'muted');
+    }
+    if (isSuper && empresa.tipo === 'cliente') {
+      const link = elemento('button', usage, 'Ver licencia en Licencias de clientes', 'btn btn-outline-light btn-sm mb-3');
+      link.type = 'button';
+      link.onclick = () => {
+        $('#filtroLicencias').value = 'todas';
+        pintarResumenLicencias();
+        seleccionarPanel('licencias');
+        $('#abrirLicencia-' + id)?.focus();
+      };
     }
     if (empresa.tipo === 'demo' || license) {
       mostrarCupos(usage, empresa.tipo === 'demo' ? null : license, {
@@ -398,7 +448,7 @@ async function abrirGestion(user) {
       if (empresa.tipo !== 'demo') {
         const settings = elemento('details', detail, '', 'mb-3');
         settings.id = 'editorLicencia';
-        settings.dataset.vista = 'empresas editor';
+        settings.dataset.vista = 'editor';
         settings.open = panel === 'editor';
         elemento('summary', settings, license ? 'Editar o renovar licencia' : 'Crear licencia');
         formulario(settings, 'Licencia', [
@@ -406,7 +456,7 @@ async function abrirGestion(user) {
           campo('fecha_vencimiento', 'Fecha de vencimiento', { type: 'date' }),
           campo('limite_usuarios', 'Usuarios activos', { type: 'number', initial: 5 }),
           campo('limite_sucursales', 'Sucursales', { type: 'number', initial: 1 }),
-          campo('limite_empresas', 'Empresas administradas', { type: 'number', initial: 1 }),
+          campo('limite_empresas', 'Negocios del cliente', { type: 'number', initial: 1 }),
           campo('estado', 'Estado', { options: { activa: 'Activa', suspendida: 'Deshabilitada' }, initial: 'activa' })
         ], license || {}, payload => guardar(license
           ? db.from('licencias').update(payload).eq('empresa_id', id)
@@ -423,11 +473,11 @@ async function abrirGestion(user) {
       add: write && (payload => guardar(db.from('sucursales').insert({ ...payload, empresa_id: id }))),
       edit: write && ((row, payload) => guardar(db.from('sucursales').update(payload).eq('id', row.id).eq('empresa_id', id)))
     });
-    seccion(detail, 'Empresas administradas', administradas.rows, datosEmpresa, {
+    seccion(detail, 'Negocios del cliente', administradas.rows, datosEmpresa, {
       view: 'administradas',
       searchPlaceholder: 'Nombre o RUC',
       filters: filtrosDe(id, 'administradas'),
-      addLabel: 'Agregar empresa administrada',
+      addLabel: 'Agregar negocio',
       add: write && (payload => guardar(db.from('empresas_administradas').insert({ ...payload, empresa_titular_id: id }))),
       edit: write && ((row, payload) => guardar(db.from('empresas_administradas').update(payload).eq('id', row.id).eq('empresa_titular_id', id)))
     });
@@ -442,7 +492,13 @@ async function abrirGestion(user) {
       createUser.dataset.vista = 'usuarios';
       elemento('summary', createUser, 'Crear cuenta de usuario');
       elemento('p', createUser, 'Confirma el correo con la persona antes de crear la cuenta.', 'muted small');
-      const fields = [campo('email', 'Correo electrónico', { type: 'email', maxLength: 254 })];
+      const fields = [
+        campo('nombre', 'Nombre', { maxLength: 120 }),
+        campo('email', 'Correo electrónico', { type: 'email', maxLength: 254 }),
+        campo('modo', 'Método de alta', {
+          options: { inicial: 'Contraseña inicial', invitacion: 'Invitación por correo' }, initial: 'inicial'
+        })
+      ];
       if (isSuper) fields.push(campo('rol', 'Rol', { options: roles, initial: 'usuario' }));
       formulario(createUser, 'Cuenta nueva', fields, {}, async payload => {
         const { data, error } = await db.functions.invoke('dan-crear-usuario', {
@@ -455,11 +511,13 @@ async function abrirGestion(user) {
         const result = $('#altaResultado');
         result.replaceChildren();
         result.hidden = false;
-        elemento('h2', result, 'Cuenta creada', 'h6');
-        elemento('p', result, 'Correo: ' + payload.email);
-        elemento('p', result, 'Comparte esta contraseña inicial en privado. El usuario puede cambiarla desde su perfil.');
-        elemento('code', result, data.password, 'd-block text-break mb-2');
-        const close = elemento('button', result, 'Ocultar contraseña', 'btn btn-outline-light btn-sm');
+        elemento('h2', result, data.invitation ? 'Invitación enviada' : 'Cuenta creada', 'h6');
+        elemento('p', result, payload.email);
+        if (!data.invitation) {
+          elemento('p', result, 'Comparte esta contraseña inicial en privado. El usuario puede cambiarla desde su perfil.');
+          elemento('code', result, data.password, 'd-block text-break mb-2');
+        }
+        const close = elemento('button', result, 'Cerrar', 'btn btn-outline-light btn-sm');
         close.onclick = () => { result.replaceChildren(); result.hidden = true; };
         if (selector.value === id) {
           try { await mostrarEmpresa(); }
@@ -473,9 +531,21 @@ async function abrirGestion(user) {
     const userRole = campo('rol', 'Rol', { options: roles, initial: 'usuario' });
     const userState = campo('estado', 'Estado', { options: estadosUsuario, initial: 'activo' });
     const editable = isSuper ? [userRole, userState] : [userState];
-    seccion(detail, 'Usuarios de la empresa', miembros, [userId, userRole, userState], {
+    const profiles = new Map((directorio.data || []).map(person => [person.usuario_id, person]));
+    const userRows = miembros.map(member => {
+      const person = profiles.get(member.usuario_id);
+      return { ...member, nombre: person?.nombre, correo: person?.correo, referencia: person?.correo ? '' : member.usuario_id };
+    });
+    if (directorio.error) {
+      const note = elemento('p', detail, 'El directorio está temporalmente indisponible.', 'muted');
+      note.dataset.vista = 'usuarios';
+    }
+    seccion(detail, 'Usuarios de la empresa', userRows, [
+      campo('nombre', 'Nombre'), campo('correo', 'Correo'), campo('referencia', 'ID'), userRole, userState
+    ], {
       view: 'usuarios',
-      searchPlaceholder: 'ID de usuario',
+      searchPlaceholder: 'Nombre, correo o ID',
+      searchValue: row => row.usuario_id,
       filters: filtrosDe(id, 'usuarios'),
       addLabel: 'Asignar usuario existente',
       addFields: [userId, ...editable],

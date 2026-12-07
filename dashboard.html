@@ -28,10 +28,13 @@
         <span class="dan-nav-icon" aria-hidden="true">⌘</span><span class="dan-nav-label">Sucursales</span>
       </button>
       <button type="button" class="dan-nav-item" data-panel="administradas">
-        <span class="dan-nav-icon" aria-hidden="true">▤</span><span class="dan-nav-label">Empresas administradas</span>
+        <span class="dan-nav-icon" aria-hidden="true">▤</span><span class="dan-nav-label">Negocios del cliente</span>
       </button>
       <button type="button" class="dan-nav-item" data-panel="usuarios" hidden>
         <span class="dan-nav-icon" aria-hidden="true">♙</span><span class="dan-nav-label">Usuarios</span>
+      </button>
+      <button type="button" class="dan-nav-item" data-panel="actividad" hidden>
+        <span class="dan-nav-icon" aria-hidden="true">≡</span><span class="dan-nav-label">Historial</span>
       </button>
       <button type="button" class="dan-nav-item" data-panel="perfil">
         <span class="dan-nav-icon" aria-hidden="true">◎</span><span class="dan-nav-label">Mi perfil</span>
@@ -54,6 +57,10 @@
       <p id="totalLicencias" class="muted small" role="status"></p>
       <ul id="listaLicencias" class="list-unstyled mb-0"></ul>
     </section>
+    <section id="historial" class="panel mb-3" hidden>
+      <p id="estadoHistorial" class="muted" role="status"></p>
+      <ol id="listaHistorial" class="list-unstyled mb-0"></ol>
+    </section>
     <section id="gestion" class="panel" hidden>
       <div id="altaEmpresa" class="mb-4" hidden></div>
       <div id="busquedaEmpresa" class="mb-3" hidden>
@@ -70,7 +77,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
   <script src="assets/js/config.js"></script>
   <script src="assets/js/supabase.js"></script>
-  <script src="assets/js/gestion.js?v=9"></script>
-  <script src="assets/js/app.js"></script>
+  <script src="assets/js/gestion.js?v=10"></script>
+  <script src="assets/js/app.js?v=10"></script>
 </body>
 </html>
