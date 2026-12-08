@@ -1,4 +1,4 @@
-function montarCajaReportes(parent, empresa, usuario, vigente, isSuper = false, sucursales = [], directorio = [], nombreEmpresa = '', correoUsuario = '') {
+function montarCajaReportes(parent, empresa, usuario, vigente, isSuper = false, sucursales = [], directorio = [], nombreEmpresa = '', correoUsuario = '', puedeSupervisar = isSuper, sucursalesPermitidas = sucursales) {
   const caja = elemento('section', parent);
   caja.dataset.vista = 'caja';
   const reportes = elemento('section', parent);
@@ -25,8 +25,8 @@ function montarCajaReportes(parent, empresa, usuario, vigente, isSuper = false, 
   let miCaja = caja;
   let personal;
   let cargarSupervision;
-  if (isSuper) {
-    cargarSupervision = montarSupervisionCajas(caja, empresa, usuario, sucursales, directorio, usd, nombreEmpresa);
+  if (puedeSupervisar) {
+    cargarSupervision = montarSupervisionCajas(caja, empresa, usuario, sucursalesPermitidas, directorio, usd, nombreEmpresa, isSuper);
     personal = elemento('details', caja, '', 'panel mt-3');
     elemento('summary', personal, 'Mi caja (solo si voy a registrar ventas)', 'fw-semibold');
     miCaja = elemento('div', personal);
@@ -34,7 +34,7 @@ function montarCajaReportes(parent, empresa, usuario, vigente, isSuper = false, 
   }
 
   async function cargarCaja() {
-    if (isSuper) {
+    if (puedeSupervisar) {
       await Promise.all([cargarSupervision(), personal.open ? cargarMiCaja() : Promise.resolve()]);
     } else await cargarMiCaja();
   }
@@ -121,15 +121,15 @@ function montarCajaReportes(parent, empresa, usuario, vigente, isSuper = false, 
   return { cargarCaja, cargarReporte };
 }
 
-function montarSupervisionCajas(parent, empresa, usuario, sucursales, directorio, usd, nombreEmpresa) {
+function montarSupervisionCajas(parent, empresa, usuario, sucursales, directorio, usd, nombreEmpresa, isSuper = false) {
   const panel = elemento('section', parent, '', 'mb-3');
   elemento('h2', panel, 'Supervisión de cajas', 'h5 mb-1');
-  elemento('p', panel, 'Consulta los turnos de la empresa sin abrir tu propia caja. Esta vista es de solo lectura.', 'muted small');
+  elemento('p', panel, isSuper ? 'Consulta los turnos de la empresa sin abrir tu propia caja. Esta vista es de solo lectura.' : 'Consulta únicamente las cajas de las sucursales a tu cargo, sin abrir tu propia caja.', 'muted small');
   const nombres = new Map(sucursales.map(s => [s.id,s.nombre]));
   const personas = new Map(directorio.map(p => [p.usuario_id,p]));
   const filtros = elemento('div', panel, '', 'dan-filtros mb-3');
   const sucursal = elemento('select', elemento('label', filtros, 'Sucursal', 'form-label'), '', 'form-select');
-  sucursal.add(new Option('Todas las sucursales',''));
+  sucursal.add(new Option(isSuper ? 'Todas las sucursales' : 'Todas mis sucursales',''));
   for (const s of sucursales) sucursal.add(new Option(s.nombre,s.id));
   const estado = elemento('select', elemento('label', filtros, 'Estado de caja', 'form-label'), '', 'form-select');
   for (const [valor, etiqueta] of [['todas','Todas'],['abiertas','Abiertas'],['cerradas','Cerradas']]) estado.add(new Option(etiqueta,valor));
@@ -150,6 +150,12 @@ function montarSupervisionCajas(parent, empresa, usuario, sucursales, directorio
     actualizar.disabled = anterior.disabled = siguiente.disabled = true;
     aviso.textContent = 'Consultando cajas…';
     try {
+      if (!isSuper && !sucursales.length) {
+        lista.replaceChildren();
+        paginas.hidden = true;
+        aviso.textContent = 'No tienes sucursales asignadas para supervisar cajas. Solicita la asignación al superadministrador.';
+        return;
+      }
       const filas = await resultado(db.rpc('dan_supervision_cajas', {
         p_empresa: empresa, p_sucursal: sucursal.value || null, p_estado: estado.value, p_offset: offset
       }));
