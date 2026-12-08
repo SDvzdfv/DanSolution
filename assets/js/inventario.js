@@ -1,9 +1,13 @@
+function esCategoriaCelular(categoria) {
+  return ['celular', 'celulares', 'telefono', 'telefonos'].includes(normalizarBusqueda(categoria));
+}
+
 async function consultarInventario(empresaId, sucursalId) {
   const all = [];
   const size = 500;
   for (let offset = 0; ; offset += size) {
     const page = await resultado(db.from('inventario')
-      .select('id,nombre,codigo,categoria,precio_mayor_centavos,precio_centavos,existencias,activo')
+      .select('id,nombre,codigo,categoria,precio_mayor_centavos,precio_centavos,existencias,activo,imeis')
       .eq('empresa_id', empresaId).eq('sucursal_id', sucursalId).order('nombre').order('id').range(offset, offset + size - 1));
     all.push(...page);
     if (page.length < size) return all;
@@ -66,6 +70,7 @@ function inventarioLocal(section, empresaId, sucursalId, nombreSucursal, puedeEd
       const elegida = categorias.find(c => c.toLowerCase() === nombre.toLowerCase());
       for (const select of section.querySelectorAll('select[name="categoria"]')) {
         llenarCategorias(select, alta.contains(select) ? elegida : select.value);
+        select.dispatchEvent(new Event('change'));
       }
       nueva.querySelector('form').reset();
       nueva.open = false;
@@ -99,7 +104,7 @@ function inventarioLocal(section, empresaId, sucursalId, nombreSucursal, puedeEd
     };
   }
   if (!puedeEditar) elemento('p', catalogo, 'Inventario en solo lectura.', 'muted');
-  const label = elemento('label', catalogo, 'Buscar por nombre o código', 'form-label d-block');
+  const label = elemento('label', catalogo, 'Buscar por nombre, código o IMEI', 'form-label d-block');
   const search = elemento('input', label, '', 'form-control mt-1');
   search.type = 'search';
   const status = elemento('p', catalogo, '', 'muted small');
@@ -112,7 +117,7 @@ function inventarioLocal(section, empresaId, sucursalId, nombreSucursal, puedeEd
   function mostrar() {
     list.replaceChildren();
     const query = normalizarBusqueda(search.value);
-    const visible = productos.filter(row => normalizarBusqueda(row.nombre + ' ' + (row.codigo || '')).includes(query));
+    const visible = productos.filter(row => normalizarBusqueda(row.nombre + ' ' + (row.codigo || '') + ' ' + (row.imeis || []).flatMap(p => [p.imei1,p.imei2]).join(' ')).includes(query));
     status.textContent = visible.length ? visible.length + ' productos'
       : productos.length ? 'No hay productos que coincidan con la búsqueda.' : 'Todavía no hay productos.';
     for (const row of visible) {
@@ -122,6 +127,14 @@ function inventarioLocal(section, empresaId, sucursalId, nombreSucursal, puedeEd
       const total = row.existencias === 1 ? '1 unidad' : row.existencias + ' unidades';
       const inactive = row.activo ? '' : ' · Inactivo';
       elemento('p', entry, code + (row.categoria || 'Sin categoría') + ' · Mayor: ' + (row.precio_mayor_centavos == null ? '—' : monedaVenta.format(row.precio_mayor_centavos / 100)) + ' · Cliente final: ' + monedaVenta.format(row.precio_centavos / 100) + ' · ' + total + inactive, 'muted mb-1');
+      if (esCategoriaCelular(row.categoria)) {
+        const pares = row.imeis || [];
+        const imeis = elemento('details', entry, '', 'mb-2');
+        elemento('summary', imeis, 'IMEI registrados: ' + pares.length);
+        elemento('p', imeis, 'Registro de equipos ingresados; no distingue equipos vendidos.', 'muted small mb-1');
+        if (!pares.length) elemento('p', imeis, 'Todavía no hay IMEI registrados.', 'muted small');
+        for (const [i, par] of pares.entries()) elemento('p', imeis, 'Equipo ' + (i+1) + ' · IMEI 1: ' + par.imei1 + ' · IMEI 2: ' + par.imei2, 'small mb-1 text-break');
+      }
       if (puedeEditar) {
         const details = elemento('details', entry);
         elemento('summary', details, 'Editar producto');
@@ -138,7 +151,7 @@ function inventarioLocal(section, empresaId, sucursalId, nombreSucursal, puedeEd
       ? resultado(db.from('categorias_producto').select('nombre').eq('empresa_id', empresaId).order('nombre')) : []]).then(([rows, opciones]) => {
       categorias = opciones.map(c => c.nombre);
       const select = alta.querySelector('select[name="categoria"]');
-      if (select) llenarCategorias(select, select.value);
+      if (select) { llenarCategorias(select, select.value); select.dispatchEvent(new Event('change')); }
       productos = rows;
       mostrar();
     }).catch(() => {
@@ -162,6 +175,9 @@ function inventarioLocal(section, empresaId, sucursalId, nombreSucursal, puedeEd
     ];
     const values = row ? { ...row, mayor: row.precio_mayor_centavos == null ? '' : (row.precio_mayor_centavos / 100).toFixed(2), precio: (row.precio_centavos / 100).toFixed(2), stock: row.existencias,
       estado: row.activo ? 'disponible' : 'inactivo' } : {};
+    const previos = row?.imeis || [];
+    let paresInputs = [];
+    const borradores = previos.map(p => [p.imei1,p.imei2]);
     formulario(container, row ? 'Datos del producto' : 'Nuevo producto', fields, values, async ({ nombre, codigo, categoria, mayor, precio, stock, estado }) => {
       const cents = precioEnCentavos(precio);
       const mayorCentavos = precioEnCentavos(mayor);
@@ -170,11 +186,23 @@ function inventarioLocal(section, empresaId, sucursalId, nombreSucursal, puedeEd
         throw new Error('Ingresa ambos precios mayores que cero y una cantidad entera de existencias.');
       }
       const payload = { nombre, codigo, categoria, precio_mayor_centavos: mayorCentavos, precio_centavos: cents, existencias: quantity, activo: estado === 'disponible' };
+      if (esCategoriaCelular(categoria)) {
+        if (quantity > 500 || paresInputs.length > 500) throw new Error('Registra hasta 500 celulares por operación.');
+        const pares = paresInputs.map(([a,b]) => ({imei1:a.value.trim(),imei2:b.value.trim()}));
+        if (pares.some(p => Boolean(p.imei1) !== Boolean(p.imei2) || (p.imei1 && !/^\\d{15}$/.test(p.imei1)) || (p.imei2 && !/^\\d{15}$/.test(p.imei2)))) throw new Error('Completa ambos IMEI con 15 dígitos por equipo.');
+        const completos = pares.filter(p => p.imei1 && p.imei2);
+        const minimo = row ? previos.length + Math.max(0,quantity-row.existencias) : quantity;
+        if (completos.length < minimo) throw new Error('Registra los dos IMEI de cada equipo nuevo y conserva los anteriores.');
+        const numeros = completos.flatMap(p => [p.imei1,p.imei2]);
+        if (new Set(numeros).size !== numeros.length) throw new Error('Hay un IMEI repetido.');
+        payload.imeis = completos;
+      } else if (previos.length) throw new Error('No puedes cambiar de categoría un producto con IMEI registrados.');
       if (row) {
         let update = db.from('inventario').update(payload).eq('id', row.id).eq('empresa_id', empresaId).eq('sucursal_id', sucursalId)
           .eq('nombre', row.nombre).eq('existencias', row.existencias)
           .eq('precio_centavos', row.precio_centavos).eq('activo', row.activo);
         update = row.codigo === null ? update.is('codigo', null) : update.eq('codigo', row.codigo);
+        if (payload.imeis) update = update.eq('imeis', JSON.stringify(previos));
         for (const campo of ['categoria', 'precio_mayor_centavos']) {
           update = row[campo] === null ? update.is(campo, null) : update.eq(campo, row[campo]);
         }
@@ -182,13 +210,51 @@ function inventarioLocal(section, empresaId, sucursalId, nombreSucursal, puedeEd
         if (!saved) throw new Error('El producto cambió. Pulsa Actualizar inventario y vuelve a editarlo.');
       } else {
         await resultado(db.from('inventario').insert({ ...payload, empresa_id: empresaId, sucursal_id: sucursalId }));
-        container.querySelector('input[name="precio"]').form.reset();
+        form.reset();
+        borradores.length = 0;
+        paresInputs = [];
+        actualizarImeis();
         cambiarAlta(false);
       }
       container.open = false;
       msg(row ? 'Producto actualizado.' : 'Producto agregado al inventario.', 'success');
       await cargar();
     });
+    const form = container.querySelector('input[name="precio"]').form;
+    const categoria = form.querySelector('[name="categoria"]');
+    const stock = form.querySelector('[name="stock"]');
+    const grupo = document.createElement('fieldset');
+    grupo.className = 'border rounded p-3 mb-3';
+    stock.closest('label').after(grupo);
+    function actualizarImeis() {
+      paresInputs.forEach(([a,b],i) => { borradores[i] = [a.value,b.value]; });
+      paresInputs = [];
+      grupo.replaceChildren();
+      grupo.hidden = !esCategoriaCelular(categoria.value);
+      if (grupo.hidden) return;
+      elemento('legend', grupo, 'IMEI de los celulares', 'h6');
+      const n = Number(stock.value);
+      if (!Number.isInteger(n) || n < 0 || n > 500) { elemento('p', grupo, 'Ingresa una cantidad válida de hasta 500 unidades.', 'text-danger'); return; }
+      const nuevos = row ? Math.max(0,n-row.existencias) : n;
+      const cantidad = row ? Math.max(n,previos.length+nuevos) : n;
+      if (cantidad > 500) { elemento('p', grupo, 'Máximo 500 registros por operación.', 'text-danger'); return; }
+      elemento('p', grupo, row ? 'Conserva los IMEI registrados. Puedes completar los equipos anteriores sin IMEI.' : 'Ingresa los dos IMEI de cada equipo (15 dígitos cada uno).', 'muted small');
+      for (let i=0;i<cantidad;i++) {
+        const bloque = elemento('div', grupo, '', 'border rounded p-2 mb-2');
+        elemento('strong', bloque, 'Celular ' + (i+1), 'small');
+        const fila = elemento('div', bloque, '', 'row g-2');
+        const obligatorio = !row || i < previos.length || i >= cantidad-nuevos;
+        paresInputs.push([0,1].map(j => {
+          const label = elemento('label', fila, 'IMEI ' + (j+1), 'col-12 col-sm-6 small');
+          const input = elemento('input', label, '', 'form-control form-control-sm');
+          Object.assign(input,{type:'text',inputMode:'numeric',maxLength:15,pattern:'[0-9]{15}',required:obligatorio,autocomplete:'off',value:borradores[i]?.[j] || ''});
+          return input;
+        }));
+      }
+    }
+    categoria.addEventListener('change', actualizarImeis);
+    stock.addEventListener('input', actualizarImeis);
+    actualizarImeis();
   }
 
   return (abrirAlta) => { cambiarAlta(Boolean(abrirAlta) && puedeEditar); return cargar(); };
