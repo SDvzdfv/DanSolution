@@ -24,10 +24,14 @@ async function consultarVentasDeHoy(crearConsulta) {
   const dia = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Guayaquil' }).format(new Date());
   const desde = new Date(dia + 'T00:00:00-05:00');
   const hasta = new Date(desde.getTime() + 86400000);
+  return consultarPaginasVentas(() => crearConsulta().gte('fecha', desde.toISOString()).lt('fecha', hasta.toISOString()));
+}
+
+async function consultarPaginasVentas(crearConsulta) {
   const ventas = [];
   let ultima;
   do {
-    let consulta = crearConsulta().gte('fecha', desde.toISOString()).lt('fecha', hasta.toISOString())
+    let consulta = crearConsulta()
       .order('fecha', {ascending:false}).order('id', {ascending:false}).limit(100);
     if (ultima) consulta = consulta.or('fecha.lt.' + ultima.fecha + ',and(fecha.eq.' + ultima.fecha + ',id.lt.' + ultima.id + ')');
     const {data, error} = await consulta;
@@ -108,7 +112,7 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
   const historial = elemento('section', parent);
   historial.dataset.vista = 'historialVentas';
   const header = elemento('div', historial, '', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mt-4 mb-2');
-  elemento('h2', header, 'Historial de ventas de hoy', 'h5 mb-0');
+  elemento('h2', header, 'Ventas de mi caja abierta', 'h5 mb-0');
   const refresh = elemento('button', header, 'Actualizar', 'btn btn-outline-light btn-sm');
   refresh.type = 'button';
   const feedback = elemento('p', historial, '', 'muted small');
@@ -128,8 +132,12 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
     feedback.textContent = 'Consultando ventas…';
     try {
       history.replaceChildren();
-      const data = await consultarVentasDeHoy(() => db.from('ventas')
-        .select('id,cliente,pago,items,total_centavos,fecha,sucursal_id').eq('empresa_id', empresaId));
+      const {data: caja, error} = await db.from('cajas').select('id').eq('empresa_id', empresaId)
+        .eq('responsable', userId).is('cierre', null).maybeSingle();
+      if (error) throw error;
+      if (!caja) { feedback.textContent = 'No tienes una caja abierta en esta empresa.'; return; }
+      const data = await consultarPaginasVentas(() => db.from('ventas')
+        .select('id,cliente,pago,items,total_centavos,fecha,sucursal_id').eq('empresa_id', empresaId).eq('caja_id', caja.id));
       history.replaceChildren();
       for (const row of data) {
         const li = elemento('li', history, '', 'border-top border-secondary py-2');
@@ -144,7 +152,7 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
           for (const par of item.imeis || []) elemento('div', detalle, 'IMEI 1: ' + par.imei1 + ' · IMEI 2: ' + par.imei2, 'small text-break');
         }
       }
-      feedback.textContent = data.length ? data.length + (data.length === 1 ? ' venta de hoy.' : ' ventas de hoy.') : 'Hoy todavía no hay ventas registradas.';
+      feedback.textContent = data.length ? data.length + (data.length === 1 ? ' venta en esta caja.' : ' ventas en esta caja.') : 'Esta caja todavía no tiene ventas.';
     } catch {
       feedback.textContent = 'No se pudo cargar el historial. Pulsa Actualizar para reintentar.';
     } finally {
