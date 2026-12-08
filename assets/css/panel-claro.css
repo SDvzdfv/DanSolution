@@ -62,8 +62,8 @@ body:has([data-panel="caja"][aria-current="page"]) #gestion > :is(#busquedaEmpre
   max-height: calc(100dvh - 12px);
   padding: 6px 10px;
   overflow: hidden;
-  font-size: 12px;
-  line-height: 1.15;
+  font-size: 13px;
+  line-height: 1.2;
 }
 body:has(.conteo-caja[open]) { overflow: hidden; }
 .conteo-caja .conteo-marco { position: relative; }
@@ -72,12 +72,12 @@ body:has(.conteo-caja[open]) { overflow: hidden; }
   transform-origin: top left;
 }
 .conteo-caja .conteo-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
-.conteo-caja h2 { font-size: 16px; margin: 0 0 4px; }
-.conteo-caja h3 { font-size: 12px; margin: 0 0 3px; }
+.conteo-caja h2 { font-size: 18px; margin: 0 0 4px; }
+.conteo-caja h3 { font-size: 14px; margin: 0 0 3px; }
 .conteo-caja .table { font-size: inherit; line-height: inherit; margin: 0 0 4px; }
 .conteo-caja .table > :not(caption) > * > * { padding: 2px 5px; }
-.conteo-caja .form-control { font-size: 12px; line-height: 1.15; padding: 1px 4px; min-height: 0; height: 21px; }
-.conteo-caja .btn { font-size: 12px; line-height: 1.2; padding: 3px 9px; }
+.conteo-caja .form-control { font-size: 13px; line-height: 1.2; padding: 1px 4px; min-height: 0; height: 24px; }
+.conteo-caja .btn { font-size: 13px; line-height: 1.2; padding: 4px 10px; }
 .conteo-caja form > .d-flex:last-child { margin-top: 5px; }
 .conteo-caja p[role="status"] { margin: 3px 0 !important; }
 .conteo-caja p[role="status"]:empty { display: none; }
