@@ -186,8 +186,13 @@ function montarSupervisionCajas(parent, empresa, usuario, sucursales, directorio
           elemento('dd', bloque, valor, 'mb-0');
         }
         importe('Fondo inicial',usd(t.inicial));
-        importe('Total de ventas',usd(total));
-        importe('Efectivo esperado',usd(esperado));
+        for (const medio of ['efectivo', 'transferencia']) {
+          const cobro = cobros[medio];
+          const cantidad = Number(cobro?.cantidad || 0);
+          importe(pagosVenta[medio] + ' · ' + cantidad + (cantidad === 1 ? ' venta' : ' ventas'), usd(cobro?.total || 0));
+        }
+        importe('Ventas de todos los medios',usd(total));
+        importe('Efectivo esperado en caja',usd(esperado));
         if (!t.cierre) {
           const revisar = elemento('button', item, 'Ver panel de cierre', 'btn btn-outline-primary btn-sm mb-2');
           revisar.type = 'button';
@@ -277,7 +282,7 @@ async function abrirConteoCaja(parent, turno, usd, recargar, opciones = {}) {
     return elemento('strong', fila);
   }
   linea(efectivo, 'Fondo inicial').textContent = usd(turno.inicial);
-  const sistema = linea(efectivo, 'Efectivo esperado');
+  const sistema = linea(efectivo, 'Efectivo esperado en caja');
   const fisico = linea(efectivo, 'Efectivo contado');
   const diferencia = linea(efectivo, 'Diferencia');
   const pagos = elemento('section', resumen);
@@ -321,17 +326,17 @@ async function abrirConteoCaja(parent, turno, usd, recargar, opciones = {}) {
     calcular();
     const filas = soloLectura || vistaPrevia ? Object.entries(turno.cobros || {}).map(([medio,f])=>({medio,...f})) : await resultado(db.rpc('dan_cobros_turno', {p_caja: turno.id}));
     pagos.replaceChildren();
-    elemento('h3', pagos, 'Cobros del turno', 'h6');
+    elemento('h3', pagos, 'Ventas por medio de pago', 'h6');
     esperado = Number(turno.inicial);
     let total = 0;
     for (const [medio, nombre] of Object.entries(pagosVenta)) {
       const fila = filas.find(f => f.medio === medio);
       const importe = Number(fila?.total || 0);
-      linea(pagos, nombre + ' (' + (fila?.cantidad || 0) + ')').textContent = usd(importe);
+      linea(pagos, nombre + ' · ' + (fila?.cantidad || 0) + (Number(fila?.cantidad) === 1 ? ' venta' : ' ventas')).textContent = usd(importe);
       total += importe;
       if (medio === 'efectivo') esperado += importe;
     }
-    linea(pagos, 'Total cobrado').textContent = usd(total);
+    linea(pagos, 'Ventas de todos los medios').textContent = usd(total);
     if (soloLectura) esperado = turno.esperado == null ? undefined : Number(turno.esperado);
     sistema.textContent = esperado === undefined ? '—' : usd(esperado);
     calcular();
