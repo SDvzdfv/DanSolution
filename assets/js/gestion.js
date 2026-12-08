@@ -552,7 +552,11 @@ async function abrirGestion(user) {
     }
 
     cargarInventario = montarInventario(detail, id, write, manager ? sucursales.rows : sucursales.rows.filter(s => s.id === membership?.sucursal_id), manager);
-    cajaReportes = montarCajaReportes(detail, id, user.id, vigente, isSuper, sucursales.rows, directorio.data || [], empresa.nombre, user.email || '');
+    const autorizadas = !isSuper && role === 'administrador'
+      ? await db.rpc('dan_sucursales_supervision', {p_empresa:id}) : {data:[]};
+    if (request !== displayRequest) return;
+    const permitidas = isSuper ? sucursales.rows : sucursales.rows.filter(s=>(autorizadas.data || []).includes(s.id));
+    cajaReportes = montarCajaReportes(detail, id, user.id, vigente, isSuper, sucursales.rows, directorio.data || [], empresa.nombre, user.email || '', manager, permitidas);
     vistaVentas = montarVentas(detail, id, user.id, sucursales.rows, vigente && (isSuper || Boolean(role)), manager ? undefined : membership?.sucursal_id || null);
     const branchFields = [datosEmpresa[0], datosEmpresa[2]];
     if (manager) seccion(detail, 'Sucursales', sucursales.rows, branchFields, {
@@ -610,7 +614,7 @@ async function abrirGestion(user) {
     const correo = campo('correo', 'Correo del trabajador', { type: 'email', maxLength: 254 });
     const userRole = campo('rol', 'Rol', { options: roles, initial: 'usuario' });
     const userState = campo('estado', 'Estado', { options: estadosUsuario, initial: 'activo' });
-    const branchField = campo('sucursal_id', 'Sucursal del vendedor', {
+    const branchField = campo('sucursal_id', 'Sucursal principal', {
       options: { '': 'Sin asignar', ...Object.fromEntries(sucursales.rows.filter(s => s.estado === 'activa').map(s => [s.id, s.nombre])) },
       optional: true
     });
@@ -645,6 +649,60 @@ async function abrirGestion(user) {
       }),
       edit: write && ((row, payload) => guardar(db.from('usuarios_empresas').update(payload).eq('id', row.id).eq('empresa_id', id)))
     });
+    if (isSuper) {
+      const supervisor = elemento('details', detail, '', 'panel mt-3');
+      supervisor.dataset.vista = 'usuarios';
+      elemento('summary', supervisor, 'Asignar sucursales para supervisar cajas', 'fw-semibold');
+      elemento('p', supervisor, 'El administrador solo podrá consultar los turnos de sus sucursales asignadas. La sucursal principal de su cuenta también está incluida.', 'muted small');
+      const administradores = miembros.filter(m=>m.rol==='administrador' && m.estado==='activo');
+      const form = elemento('form', supervisor);
+      const cuenta = elemento('select', elemento('label',form,'Administrador','form-label d-block'),'', 'form-select');
+      cuenta.add(new Option('Selecciona un administrador',''));
+      for(const a of administradores) {
+        const perfil=profiles.get(a.usuario_id);
+        cuenta.add(new Option(perfil?.nombre || perfil?.correo || a.usuario_id,a.usuario_id));
+      }
+      const checks = elemento('div',form,'','d-grid gap-2 my-2');
+      const save = elemento('button',form,'Guardar sucursales asignadas','btn btn-primary');
+      save.disabled=true;
+      const aviso=elemento('p',form,'','small mt-2');
+      aviso.setAttribute('role','status');
+      let revision=0, opciones=[];
+      async function cargarAsignaciones(){
+        const actual=++revision;
+        checks.replaceChildren(); opciones=[]; save.disabled=true; aviso.textContent='';
+        const admin=administradores.find(a=>a.usuario_id===cuenta.value);
+        if(!admin)return;
+        aviso.textContent='Consultando asignaciones…';
+        try{
+          const filas=await resultado(db.from('administradores_sucursales_caja').select('sucursal_id').eq('empresa_id',id).eq('usuario_id',admin.usuario_id));
+          if(actual!==revision)return;
+          const asignadas=new Set(filas.map(f=>f.sucursal_id));
+          for(const s of sucursales.rows){
+            const label=elemento('label',checks,'','d-flex align-items-center gap-2');
+            const check=elemento('input',label,'','form-check-input');
+            check.type='checkbox'; check.checked=asignadas.has(s.id)||admin.sucursal_id===s.id; check.disabled=admin.sucursal_id===s.id;
+            elemento('span',label,s.nombre+(check.disabled?' (principal)':'')+(s.estado!=='activa'?' (inactiva)':''));
+            opciones.push({id:s.id,check});
+          }
+          aviso.textContent=sucursales.rows.length?'':'No hay sucursales registradas.';
+          save.disabled=!sucursales.rows.length;
+        }catch(e){if(actual===revision)aviso.textContent=e.message;}
+      }
+      cuenta.onchange=cargarAsignaciones;
+      form.onsubmit=async event=>{
+        event.preventDefault();
+        if(save.disabled||!cuenta.value)return;
+        const usuario=cuenta.value;
+        save.disabled=true; cuenta.disabled=true;
+        try{
+          await resultado(db.rpc('dan_asignar_supervision_cajas',{p_empresa:id,p_usuario:usuario,p_sucursales:opciones.filter(o=>o.check.checked&&!o.check.disabled).map(o=>o.id)}));
+          aviso.textContent='Sucursales asignadas correctamente.';
+          msg(aviso.textContent,'success');
+        }catch(e){aviso.textContent=e.message;}
+        finally{save.disabled=false;cuenta.disabled=false;}
+      };
+    }
     actualizarVista();
   }
 
