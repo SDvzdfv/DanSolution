@@ -29,8 +29,7 @@ function mostrarCupos(parent, license, counts) {
   list.setAttribute('aria-label', 'Uso de la empresa');
   const items = [
     ['Sucursales', counts.branches, license?.limite_sucursales],
-    ['Cuentas activas', counts.users, license?.limite_usuarios],
-    ['Negocios del cliente', counts.companies, license?.limite_empresas]
+    ['Cuentas activas', counts.users, license?.limite_usuarios]
   ];
   for (const [label, used, limit] of items) {
     if (used === null) continue;
