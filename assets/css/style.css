@@ -70,7 +70,7 @@ summary { min-height: 44px; padding-block: .625rem; cursor: pointer; }
 
 @media (max-width: 575.98px) {
   .container { --bs-gutter-x: 1rem; }
-  .panel form .btn { width: 100%; }
+  .panel form:not(.venta-hoja) .btn { width: 100%; }
   #altaResultado .btn { width: 100%; }
 }
 
