@@ -1,0 +1,96 @@
+/* Adaptación táctil sin modificar la distribución de escritorio. */
+#cerrarMenuMovil{display:none;}
+@media(max-width:767.98px){
+  body[data-page="dashboard"]{--dan-topbar:calc(3.5rem + env(safe-area-inset-top,0px));padding:0;}
+  .dan-topbar{padding:env(safe-area-inset-top,0px) max(8px,env(safe-area-inset-right,0px)) 0 max(8px,env(safe-area-inset-left,0px));gap:6px;}
+  .dan-topbar .brand{font-size:clamp(.82rem,4vw,1rem)!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .dan-topbar .btn{min-height:44px;font-size:.8rem;padding:6px 8px;flex-shrink:0;}
+  #menuPanel{gap:5px;}
+  .dan-sidebar,.dan-sidebar.is-open,.dan-sidebar:focus-within{width:min(88vw,19rem);}
+  body[data-page="dashboard"] .dan-sidebar{padding-top:env(safe-area-inset-top,0px);padding-bottom:max(16px,env(safe-area-inset-bottom,0px));overscroll-behavior:contain;}
+  .dan-sidebar-brand{height:3.5rem;gap:8px;}
+  #cerrarMenuMovil{display:block;margin-left:auto;min-width:44px;min-height:44px;font-size:1.6rem;color:white;padding:0;line-height:1;}
+  .dan-sidebar .dan-nav-item{min-height:48px;}
+  .dan-sidebar details>button{padding-left:12px;}
+  .dan-sidebar .dan-nav-label{white-space:normal;}
+  body.dan-menu-abierto{overflow:hidden;}
+  #panelPrincipal{width:100%;padding:12px max(10px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(10px,env(safe-area-inset-left,0px));}
+  #tituloPanel{font-size:1.35rem;margin-bottom:.4rem;}
+  #panelPrincipal>p.muted{font-size:.78rem;line-height:1.3;margin-bottom:.75rem;}
+  #panelPrincipal .panel{padding:12px;min-width:0;}
+  #detalleEmpresa,#detalleEmpresa section,#detalleEmpresa form{min-width:0;max-width:100%;}
+  #detalleEmpresa fieldset{min-width:0;}
+  #panelPrincipal .form-control,#panelPrincipal .form-select,#primerAcceso input{font-size:16px;min-height:44px;}
+  #panelPrincipal button.btn,#panelPrincipal a.btn{min-height:44px;}
+  #panelPrincipal input[type="checkbox"]{width:1.35em;height:1.35em;}
+  .dan-filtros{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+  .dan-filtros>.btn{grid-column:1/-1;width:100%;}
+  .dan-filtros label{min-width:0;}
+  .cupos{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+  .cupo{padding:.7rem;}
+  .cupo dt{font-size:.78rem;}
+  .cupo dd:first-of-type{font-size:1.05rem;}
+  /* Una sola tabla accesible, presentada como fichas en pantallas pequeñas. */
+  .dan-stock-table{overflow:visible;}
+  .dan-stock-table table,.dan-stock-table tbody{display:block;width:100%;}
+  .dan-stock-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}
+  .dan-stock-table .dan-stock-producto{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border:1px solid var(--linea);border-radius:10px;padding:8px;margin-bottom:8px;gap:4px;background:#fff;}
+  .dan-stock-table .dan-stock-producto td{display:block;min-width:0;white-space:normal!important;overflow-wrap:anywhere;border:0;padding:4px 6px;box-shadow:none;}
+  .dan-stock-table .dan-stock-producto td::before{content:attr(data-label);display:block;color:#53657a;font-size:.72rem;font-weight:550;margin-bottom:2px;}
+  .dan-stock-table .dan-stock-producto td:nth-child(2){grid-column:1/-1;grid-row:1;font-size:1rem;}
+  .dan-stock-table .dan-stock-producto td:nth-child(2)::before,.dan-stock-table .dan-stock-producto td:last-child::before{display:none;}
+  .dan-stock-table .dan-stock-producto td:last-child{grid-column:1/-1;}
+  .dan-stock-table .dan-stock-producto td:last-child .btn{width:100%;}
+  .dan-stock-table .dan-stock-detalles{display:block;margin-bottom:12px;}
+  .dan-stock-table .dan-stock-detalles td{display:block;min-width:0;width:100%;border-radius:8px;padding:10px;overflow-wrap:anywhere;}
+  /* Venta: desplazamiento natural y total al alcance, sin tabla horizontal. */
+  #panelPrincipal:has(.venta-hoja):has([data-vista="ventas"]:not([hidden])){height:auto;min-height:calc(100dvh - var(--dan-topbar));display:block;padding-inline:8px;}
+  #gestion:has(.venta-hoja):has([data-vista="ventas"]:not([hidden])),#detalleEmpresa:has(.venta-hoja):has([data-vista="ventas"]:not([hidden])),[data-vista="ventas"]:not([hidden]):has(.venta-hoja),#gestion .venta-hoja,.venta-detalle{display:block;min-height:0;}
+  #gestion .venta-hoja{padding:10px;border:1px solid var(--linea);border-top:4px solid var(--acento);border-radius:10px;}
+  .venta-encabezado{gap:4px;}
+  .venta-datos,.venta-datos:has(label[hidden]){grid-template-columns:1fr;gap:10px;padding:10px 0;}
+  .venta-hoja :is(input,select){font-size:16px;min-height:44px;padding:8px;}
+  .venta-fila{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:10px;margin-bottom:10px;align-items:end;}
+  .venta-fila .venta-codigo{grid-column:1;grid-row:1;max-width:none;}
+  .venta-fila .venta-buscador{grid-column:2;grid-row:1;}
+  .venta-fila .venta-resultados{grid-column:1/-1;grid-row:2;}
+  .venta-fila .venta-cantidad{grid-column:1/-1;grid-row:3;align-items:end;}
+  .venta-fila .venta-cantidad button{min-width:90px;}
+  .venta-fila .venta-precio{grid-column:1;grid-row:4;}
+  .venta-fila .venta-celda{grid-column:2;grid-row:4;padding:6px 0;}
+  .venta-fila .venta-acciones{grid-column:1/-1;grid-row:5;justify-content:stretch;}
+  .venta-acciones button{flex:1 1 auto;}
+  .venta-cantidad button,.venta-acciones button{font-size:.85rem;padding:8px;min-height:44px;}
+  .venta-coincidencia{min-height:44px;font-size:.9rem;}
+  .venta-detalle>div:not(.venta-columnas){overflow:visible;}
+  .venta-pie{position:sticky;bottom:0;z-index:3;background:white;border-top:2px solid var(--acento);padding:10px 4px max(8px,env(safe-area-inset-bottom,0px));box-shadow:0 -5px 14px #172d4612;gap:8px;}
+  .venta-pie strong{font-size:1.4rem;}
+  .venta-pie button{width:100%;font-size:1rem;min-height:48px;}
+  .dan-imei-dialog{width:calc(100% - 16px)!important;max-width:100%;max-height:calc(100dvh - 16px)!important;overscroll-behavior:contain;}
+  .dan-imei-dialog input{font-size:16px;}
+  .dan-imei-dialog input[type="checkbox"]{width:1.45rem;height:1.45rem;}
+  .dan-imei-dialog .dan-imei-acciones{position:sticky;bottom:0;background:#fff;padding:8px 0;}
+  .dan-imei-acciones button{flex:1;min-height:44px;}
+  .pdf-cierre-caja{width:calc(100% - 12px);padding:8px;overflow:auto;}
+  .pdf-cierre-caja iframe{height:55dvh;min-height:120px;}
+  .pdf-cierre-caja .btn{min-height:44px;}
+}
+@media(max-width:360px){
+  .dan-topbar #menuPanel span{display:none;}
+  .dan-filtros{grid-template-columns:1fr;}
+  .venta-fila .venta-codigo{grid-column:1/-1;grid-row:auto;}
+  .venta-fila .venta-buscador{grid-column:1/-1;grid-row:auto;}
+  .venta-fila .venta-resultados{grid-row:auto;}
+  .venta-fila .venta-cantidad,.venta-fila .venta-precio,.venta-fila .venta-celda,.venta-fila .venta-acciones{grid-row:auto;}
+}
+/* Arqueo táctil: misma información, sin reducir los controles con transform. */
+.conteo-caja.conteo-tactil{width:min(100% - 12px,640px);max-width:calc(100vw - 12px);max-height:calc(100dvh - 12px);overflow-y:auto;padding:12px;font-size:14px;line-height:1.35;overscroll-behavior:contain;}
+.conteo-caja.conteo-tactil .conteo-marco{width:auto;height:auto;}
+.conteo-caja.conteo-tactil .conteo-marco>form{position:relative;width:100%;transform:none;}
+.conteo-caja.conteo-tactil .conteo-grid{grid-template-columns:1fr;gap:12px;}
+.conteo-caja.conteo-tactil .conteo-grid .table{margin-bottom:8px;}
+.conteo-caja.conteo-tactil .table> :not(caption)>*>*{padding:4px 6px;vertical-align:middle;}
+.conteo-caja.conteo-tactil .form-control{font-size:16px;height:44px;min-height:44px;max-width:100%;}
+.conteo-caja.conteo-tactil .conteo-acciones{position:sticky;bottom:0;background:white;flex-wrap:wrap;justify-content:stretch!important;padding:8px 0 max(8px,env(safe-area-inset-bottom,0px));border-top:1px solid var(--linea);box-shadow:0 -4px 12px #172d4610;}
+.conteo-caja.conteo-tactil .conteo-acciones .btn{flex:1 1 auto;min-height:44px;font-size:.9rem;}
+.conteo-caja.conteo-tactil .conteo-grid th:first-child{width:34%;}
