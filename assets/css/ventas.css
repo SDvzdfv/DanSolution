@@ -81,7 +81,7 @@ body[data-panel-activo="ventas"] #estadoLicencia{margin-bottom:4px;font-size:.85
   .venta-datos{padding:4px 0;gap:8px;}
   .venta-herramientas{margin:6px 0;}
   .venta-encabezado h2{font-size:1.4rem;}
-  .venta-columnas,.venta-fila,.venta-fila:not(.venta-seleccionada){display:grid;grid-template-columns:minmax(74px,.75fr) minmax(135px,2.8fr) minmax(120px,1.15fr) minmax(88px,1fr) minmax(80px,.9fr) minmax(140px,1.2fr);grid-template-areas:"codigo detalle cantidad precio importe acciones" "resultados resultados resultados resultados resultados resultados";gap:6px;align-items:center;padding:8px;}
+  .venta-columnas,.venta-fila,.venta-fila:not(.venta-seleccionada){display:grid;grid-template-columns:minmax(74px,.75fr) minmax(135px,2.8fr) minmax(120px,1.15fr) minmax(88px,1fr) minmax(80px,.9fr) minmax(182px,1.25fr);grid-template-areas:"codigo detalle cantidad precio importe acciones" "resultados resultados resultados resultados resultados resultados";gap:6px;align-items:center;padding:8px;}
   .venta-columnas{grid-template-areas:none;background:var(--azul);color:white;border-radius:4px;font-size:.82rem;}
   .venta-fila{border:0;border-bottom:1px solid #dae1e9;border-radius:0;background:white;margin-bottom:6px;}
   .venta-fila.venta-vacia{border-style:solid;}
@@ -95,10 +95,10 @@ body[data-panel-activo="ventas"] #estadoLicencia{margin-bottom:4px;font-size:.85
   .venta-hoja .venta-codigo>.venta-buscar-codigo{display:none;}
   .venta-cantidad{grid-template-columns:minmax(0,1fr) auto;gap:4px;}
   .venta-hoja .venta-cantidad>button{min-width:0;width:auto;padding-inline:6px;}
-  .venta-celda{display:block!important;padding:0;}
+  .venta-celda{display:block!important;padding:0;align-self:center;}
   .venta-celda small{display:none;}
   .venta-acciones{justify-content:flex-end;}
-  .venta-acciones button{flex:0 1 auto;}
+  .venta-acciones button{flex:0 0 auto;white-space:nowrap;}
   .venta-hoja .btn{min-height:36px;font-size:.8rem;padding:4px 8px;}
   .venta-pie{position:static;box-shadow:none;padding:5px 0 0;}
   .venta-pie button{min-height:44px;font-size:.95rem;}
