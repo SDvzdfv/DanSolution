@@ -1,183 +1,3 @@
-const estadosEmpresa = { activa: 'Activa', inactiva: 'Inactiva' };
-const estadosUsuario = { activo: 'Activo', inactivo: 'Inactivo' };
-const roles = { usuario: 'Vendedor', administrador: 'Administrador' };
-const campo = (key, label, properties = {}) => ({ key, label, ...properties });
-const datosEmpresa = [
-  campo('nombre', 'Nombre', { maxLength: 200 }),
-  campo('ruc', 'RUC', { maxLength: 13, pattern: '[0-9]{13}', inputMode: 'numeric' }),
-  campo('estado', 'Estado', { options: estadosEmpresa, initial: 'activa' })
-];
-
-async function resultado(request) {
-  const { data, error } = await request;
-  if (error) throw new Error(error.message);
-  return data;
-}
-
-async function listado(request) {
-  const { data, count, error } = await request;
-  if (error) throw new Error(error.message);
-  return { rows: data, count };
-}
-
-function normalizarBusqueda(value) {
-  return String(value ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
-}
-
-function mostrarCupos(parent, license, counts) {
-  const list = elemento('dl', parent, '', 'cupos mb-3');
-  list.setAttribute('aria-label', 'Uso de la empresa');
-  const items = [
-    ['Sucursales', counts.branches, license?.limite_sucursales],
-    ['Cuentas activas', counts.users, license?.limite_usuarios],
-    ['Negocios del cliente', counts.companies, license?.limite_empresas]
-  ];
-  for (const [label, used, limit] of items) {
-    if (used === null) continue;
-    const card = elemento('div', list, '', 'cupo');
-    elemento('dt', card, label);
-    if (limit == null) {
-      elemento('dd', card, used + ' en uso', 'mb-1');
-      elemento('dd', card, 'Sin límite', 'muted small mb-0');
-      continue;
-    }
-    elemento('dd', card, used + ' de ' + limit + ' en uso', 'mb-1');
-    const remaining = limit - used;
-    let available = 'Sin cupos disponibles';
-    if (remaining > 0) available = remaining === 1 ? '1 cupo disponible' : remaining + ' cupos disponibles';
-    if (remaining < 0) available = Math.abs(remaining) + ' por encima del límite';
-    elemento('dd', card, available, 'muted small mb-0');
-  }
-}
-
-function estadoLicenciaCliente(license, today) {
-  if (!license) return { label: 'Sin licencia', attention: true };
-  if (license.estado === 'suspendida') return { label: 'Deshabilitada', attention: true };
-  if (license.fecha_inicio > today) return { label: 'Pendiente de inicio', attention: false };
-  if (license.fecha_vencimiento < today) return { label: 'Vencida', attention: true };
-  const days = (Date.parse(license.fecha_vencimiento) - Date.parse(today)) / 86400000;
-  if (days <= 30) {
-    const label = days === 0 ? 'Vence hoy' : days === 1 ? 'Vence mañana' : 'Vence en ' + days + ' días';
-    return { label, attention: true };
-  }
-  return { label: 'Vigente', attention: false };
-}
-
-function elemento(tag, parent, text, className) {
-  const node = document.createElement(tag);
-  if (text) node.textContent = text;
-  if (className) node.className = className;
-  parent.append(node);
-  return node;
-}
-
-function formulario(parent, title, fields, values, save) {
-  const form = elemento('form', parent, '', 'border border-secondary rounded p-3 mb-3');
-  elemento('h3', form, title, 'h6');
-  const controls = fields.map(field => {
-    const label = elemento('label', form, field.label, 'form-label d-block mb-3');
-    const input = elemento(field.options ? 'select' : 'input', label, '',
-      field.options ? 'form-select mt-1' : 'form-control mt-1');
-    if (field.options) {
-      for (const [value, name] of Object.entries(field.options)) input.add(new Option(name, value));
-    } else {
-      input.type = field.type || 'text';
-      if (field.maxLength) input.maxLength = field.maxLength;
-      if (field.pattern) input.pattern = field.pattern;
-      if (field.inputMode) input.inputMode = field.inputMode;
-      if (field.type === 'number') { input.min = 1; input.max = 2147483647; }
-    }
-    input.name = field.key;
-    input.required = !field.optional;
-    input.value = values[field.key] ?? field.initial ?? '';
-    return [field, input];
-  });
-  const button = elemento('button', form, 'Guardar', 'btn btn-primary btn-sm');
-  const feedback = elemento('p', form, '', 'mt-2 mb-0');
-  feedback.setAttribute('role', 'status');
-  form.onsubmit = async event => {
-    event.preventDefault();
-    button.disabled = true;
-    feedback.textContent = '';
-    feedback.className = 'mt-2 mb-0';
-    try {
-      const payload = Object.fromEntries(controls.map(([field, input]) => [
-        field.key, field.type === 'number' ? input.valueAsNumber : input.value.trim() || null
-      ]));
-      if (controls.some(([field]) => !field.optional && payload[field.key] === null)) {
-        throw new Error('Completa los campos obligatorios.');
-      }
-      await save(payload);
-    } catch (error) {
-      feedback.textContent = error.message;
-      feedback.className = 'alert alert-danger mt-2 mb-0';
-      msg(error.message, 'danger');
-    } finally {
-      button.disabled = false;
-    }
-  };
-}
-
-function seccion(parent, title, rows, fields, options = {}) {
-  const section = elemento('section', parent, '', 'border-top border-secondary pt-3 mb-4');
-  section.dataset.vista = options.view;
-  elemento('h2', section, title, 'h5');
-  if (options.add) {
-    const details = elemento('details', section, '', 'mb-3');
-    if (options.addFormId) details.id = options.addFormId;
-    elemento('summary', details, options.addLabel || 'Agregar');
-    formulario(details, options.addLabel || 'Nuevo registro', options.addFields || fields, {}, options.add);
-  }
-  if (!rows.length) {
-    elemento('p', section, 'Sin registros.', 'muted');
-    return;
-  }
-
-  const filters = elemento('div', section, '', 'dan-filtros mb-3');
-  const filter = elemento('label', filters, 'Buscar', 'form-label mb-0');
-  const search = elemento('input', filter, '', 'form-control mt-1');
-  search.type = 'search';
-  search.placeholder = options.searchPlaceholder;
-  search.value = options.filters.termino || '';
-  const selectors = fields.filter(field => field.options).map(field => {
-    const label = elemento('label', filters, field.label, 'form-label mb-0');
-    const select = elemento('select', label, '', 'form-select mt-1');
-    select.add(new Option('Todos', ''));
-    for (const [value, name] of Object.entries(field.options)) select.add(new Option(name, value));
-    select.value = options.filters[field.key] || '';
-    return [field.key, select];
-  });
-  const feedback = elemento('p', section, '', 'muted small');
-  feedback.setAttribute('role', 'status');
-  const entries = rows.map(row => {
-    const article = elemento('article', section, '', 'border-top border-secondary py-2');
-    const summary = fields.map(f => f.options?.[row[f.key]] || row[f.key]).filter(Boolean).join(' · ');
-    elemento('p', article, summary, 'mb-1 text-break');
-    if (options.edit && (!options.canEdit || options.canEdit(row))) {
-      const details = elemento('details', article);
-      elemento('summary', details, 'Editar');
-      formulario(details, 'Editar registro', options.editFields || fields, row, payload => options.edit(row, payload));
-    }
-    return { row, article, text: normalizarBusqueda(summary + ' ' + (options.searchValue?.(row) || '')) };
-  });
-
-  function filtrar() {
-    const query = normalizarBusqueda(search.value);
-    options.filters.termino = search.value;
-    selectors.forEach(([key, select]) => { options.filters[key] = select.value; });
-    let visible = 0;
-    for (const { row, article, text } of entries) {
-      article.hidden = !text.includes(query) || selectors.some(([key, select]) => select.value && row[key] !== select.value);
-      if (!article.hidden) visible++;
-    }
-    feedback.textContent = visible ? visible + ' de ' + entries.length + ' registros'
-      : 'No hay registros que coincidan con los filtros.';
-  }
-  search.oninput = filtrar;
-  selectors.forEach(([, select]) => { select.onchange = filtrar; });
-  filtrar();
-}
-
 async function abrirGestion(user) {
   const isSuper = await resultado(db.rpc('es_superadministrador')) === true;
   document.body.classList.toggle('dan-superadmin', isSuper);
@@ -210,7 +30,7 @@ async function abrirGestion(user) {
   }
   const guardada = history.state?.danPanel;
   const anterior = guardada?.usuario === user.id ? guardada : null;
-  let panel = 'empresas';
+  let panel = 'inicio';
   function recordarVista() {
     history.replaceState({ ...history.state, danPanel: {
       usuario: user.id, panel, empresa: selector.value
@@ -219,6 +39,8 @@ async function abrirGestion(user) {
   let cajaReportes;
   let vistaVentas;
   let cargarInventario;
+  let cargarInicio;
+  let montarPendientes = () => {};
   const sidebar = $('#menuLateral');
   const menu = $('#menuPanel');
   const backdrop = $('#cerrarMenu');
@@ -248,23 +70,30 @@ async function abrirGestion(user) {
     profile.hidden = panel !== 'perfil';
     historial.hidden = panel !== 'actividad';
     $('#altaEmpresa').hidden = !isSuper || panel !== 'empresas';
+    montarPendientes(panel);
     for (const section of detail.querySelectorAll('[data-vista]')) {
       section.hidden = !section.dataset.vista.split(' ').includes(panel);
     }
-    if (panel === 'caja') cajaReportes?.cargarCaja();
+    if (panel === 'inicio') cargarInicio?.();
+    if (panel === 'caja') cajaReportes?.cargarSupervision?.();
+    if (panel === 'miCaja') cajaReportes?.cargarMiCaja();
     if (panel === 'reportes') cajaReportes?.cargarReporte();
     if (panel === 'ventas') vistaVentas?.actualizarCatalogo?.();
-    if (panel === 'empresas') vistaVentas?.cargarHistorial();
+    if (panel === 'historialVentas') vistaVentas?.cargarHistorial();
     if (panel === 'inventario' || panel === 'altaProducto') cargarInventario?.(panel === 'altaProducto');
   }
 
   function seleccionarPanel(next, focus = true) {
     if (['usuarios', 'sucursales', 'altaSucursal', 'altaProducto', 'administradas'].includes(next) && !isSuper && memberships.get(selector.value)?.rol !== 'administrador') return;
-    if (['licencias', 'actividad', 'editor', 'asignarSucursales'].includes(next) && !isSuper) return;
+    if (['licencias', 'actividad', 'editor', 'asignarSucursales', 'empresas'].includes(next) && !isSuper) return;
+    if (next === 'caja' && !isSuper && memberships.get(selector.value)?.rol !== 'administrador') next = 'miCaja';
     if (next === 'licenciaEmpresa' && memberships.get(selector.value)?.rol !== 'administrador') return;
     panel = next;
     if (next === 'altaProducto' || next === 'inventario') $('#menuInventarioAdmin').open = true;
     if (['altaSucursal','sucursales','asignarSucursales'].includes(next)) $('#menuSucursales').open = true;
+    if (['ventas','historialVentas'].includes(next)) $('#menuVentas').open = true;
+    if (['caja','miCaja'].includes(next)) $('#menuCaja').open = true;
+    if (next === 'reportes') $('#menuReportes').open = true;
     recordarVista();
     for (const button of navButtons) {
       if (button.dataset.panel === (panel === 'editor' ? 'licencias' : panel)) button.setAttribute('aria-current', 'page');
@@ -285,6 +114,7 @@ async function abrirGestion(user) {
     if (event.key === 'Escape' && menu.getAttribute('aria-expanded') === 'true') abrirMenu(false, true);
   });
   narrowScreen.addEventListener('change', () => abrirMenu(false));
+  sidebar.querySelector('[data-panel="empresas"]').hidden = !isSuper;
   sidebar.querySelector('[data-panel="licencias"]').hidden = !isSuper;
   sidebar.querySelector('[data-panel="actividad"]').hidden = !isSuper;
 
@@ -307,9 +137,9 @@ async function abrirGestion(user) {
     pintarSelector(disponible ? selected : empresas[0]?.id);
     if (restaurar) {
       const destino = anterior && Object.hasOwn(titles, anterior.panel)
-        && (!anterior.empresa || disponible) ? anterior.panel : 'empresas';
+        && (!anterior.empresa || disponible) ? anterior.panel : 'inicio';
       seleccionarPanel(destino, false);
-      if (panel !== destino) seleccionarPanel('empresas', false);
+      if (panel !== destino && panel !== 'miCaja') seleccionarPanel('inicio', false);
     }
     await mostrarEmpresa();
   }
@@ -393,6 +223,7 @@ async function abrirGestion(user) {
       selector.add(new Option(empresa.ruc ? empresa.nombre + ' · ' + empresa.ruc : empresa.nombre, empresa.id));
     }
     if (rows.some(row => row.id === selected)) selector.value = selected;
+    else if (rows.length === 1) selector.value = rows[0].id;
     selector.disabled = rows.length === 0;
     $('#empresasEncontradas').textContent = rows.length === 1 ? '1 empresa' : rows.length + ' empresas';
   }
@@ -411,6 +242,8 @@ async function abrirGestion(user) {
     cajaReportes = undefined;
     vistaVentas = undefined;
     cargarInventario = undefined;
+    cargarInicio = undefined;
+    montarPendientes = () => {};
     detail.replaceChildren();
     status.textContent = '';
     const empresa = empresas.find(row => row.id === selector.value);
@@ -418,11 +251,12 @@ async function abrirGestion(user) {
     $('#menuInventarioAdmin').hidden = !empresa && !gestionaCuentas;
     sidebar.querySelector('[data-panel="altaProducto"]').hidden = !gestionaCuentas;
     sidebar.querySelector('[data-panel="usuarios"]').hidden = !gestionaCuentas;
+    sidebar.querySelector('[data-panel="caja"]').hidden = !gestionaCuentas;
     sidebar.querySelector('[data-panel="inventario"]').hidden = false;
     $('#menuSucursales').hidden = !gestionaCuentas;
     sidebar.querySelector('[data-panel="asignarSucursales"]').hidden = !isSuper;
     sidebar.querySelector('[data-panel="administradas"]').hidden = !gestionaCuentas;
-    if (!gestionaCuentas && ['usuarios', 'sucursales', 'altaSucursal', 'asignarSucursales', 'altaProducto', 'administradas'].includes(panel)) seleccionarPanel('empresas', false);
+    if (!gestionaCuentas && ['usuarios', 'sucursales', 'altaSucursal', 'asignarSucursales', 'altaProducto', 'administradas'].includes(panel)) seleccionarPanel('inicio', false);
     const receipt = $('#altaResultado');
     if (receipt.dataset.empresa !== empresa?.id) {
       receipt.replaceChildren();
@@ -430,12 +264,12 @@ async function abrirGestion(user) {
     }
     const puedeBuscar = isSuper || (empresa ? memberships.get(empresa.id)?.rol === 'administrador'
       : [...memberships.values()].some(m => m.rol === 'administrador'));
-    $('#busquedaEmpresa').hidden = !puedeBuscar || empresas.length === 0;
-    selector.hidden = !puedeBuscar && empresas.length <= 1;
+    $('#busquedaEmpresa').hidden = !puedeBuscar || empresas.length <= 1;
+    selector.hidden = empresas.length <= 1;
     $('label[for="empresaActual"]').hidden = selector.hidden;
     const mostrarLicencia = !isSuper && memberships.get(empresa?.id)?.rol === 'administrador';
     sidebar.querySelector('[data-panel="licenciaEmpresa"]').hidden = !mostrarLicencia;
-    if (panel === 'licenciaEmpresa' && !mostrarLicencia) seleccionarPanel('empresas', false);
+    if (panel === 'licenciaEmpresa' && !mostrarLicencia) seleccionarPanel('inicio', false);
     if (!empresa) {
       if (!isSuper) $('#roleLabel').textContent = 'Cuenta de empresa';
       status.textContent = !empresas.length ? 'No hay empresas disponibles.'
@@ -553,13 +387,26 @@ async function abrirGestion(user) {
       }
     }
 
-    cargarInventario = montarInventario(detail, id, write, manager ? sucursales.rows : sucursales.rows.filter(s => s.id === membership?.sucursal_id), manager);
     const autorizadas = !isSuper && role === 'administrador'
-      ? await db.rpc('dan_sucursales_supervision', {p_empresa:id}) : {data:[]};
+      ? await resultado(db.rpc('dan_sucursales_supervision', {p_empresa:id})) : [];
     if (request !== displayRequest) return;
-    const permitidas = isSuper ? sucursales.rows : sucursales.rows.filter(s=>(autorizadas.data || []).includes(s.id));
-    cajaReportes = montarCajaReportes(detail, id, user.id, vigente, isSuper, sucursales.rows, directorio.data || [], empresa.nombre, user.email || '', manager, permitidas);
-    vistaVentas = montarVentas(detail, id, user.id, sucursales.rows, vigente && (isSuper || Boolean(role)), manager ? undefined : membership?.sucursal_id || null);
+    const permitidas = isSuper ? sucursales.rows : manager ? sucursales.rows.filter(s=>autorizadas.includes(s.id)) : sucursales.rows.filter(s=>s.id===membership?.sucursal_id);
+    // Crear los módulos operativos solo cuando se abre su pantalla.
+    const montados = new Set();
+    montarPendientes = vista => {
+      if (vista === 'inicio' && !montados.has('inicio')) {
+        montados.add('inicio'); cargarInicio = montarInicio(detail,id,empresa.nombre,permitidas,user.id,manager);
+      }
+      if (['inventario','altaProducto'].includes(vista) && !montados.has('inventario')) {
+        montados.add('inventario'); cargarInventario = montarInventario(detail,id,write,permitidas,manager);
+      }
+      if (['ventas','historialVentas'].includes(vista) && !montados.has('ventas')) {
+        montados.add('ventas'); vistaVentas = montarVentas(detail,id,user.id,permitidas,vigente && (isSuper || Boolean(role)),manager ? undefined : membership?.sucursal_id || null);
+      }
+      if (['caja','miCaja','reportes'].includes(vista) && !montados.has('caja')) {
+        montados.add('caja'); cajaReportes = montarCajaReportes(detail,id,user.id,vigente,isSuper,permitidas,directorio.data || [],empresa.nombre,user.email || '',manager,permitidas);
+      }
+    };
     const branchFields = [datosEmpresa[0], datosEmpresa[2]];
     if (manager) {
       const alta = elemento('section', detail, '', 'mb-3');
@@ -725,7 +572,7 @@ async function abrirGestion(user) {
     result.hidden = false;
     elemento('h2', result, titulo || (data.invitation ? 'Invitación enviada' : 'Cuenta creada'), 'h6');
     elemento('p', result, email);
-    if (rol !== 'administrador') elemento('p', result, 'En Vendedores, edita al vendedor y asigna su sucursal para habilitar las ventas.');
+    if (rol !== 'administrador') elemento('p', result, 'En Usuarios, edita al vendedor y asigna su sucursal para habilitar las ventas.');
     if (!data.invitation) {
       elemento('p', result, 'Comparte la contraseña inicial en privado antes de cerrar este aviso.');
       const reveal = elemento('button', result, 'Mostrar contraseña inicial', 'btn btn-outline-light btn-sm mb-2');
