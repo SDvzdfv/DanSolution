@@ -22,8 +22,8 @@ function montarCajaReportes(parent, empresa, usuario, vigente, isSuper = false, 
       await abrirConteoCaja(document.body,t,usd,null,{soloLectura:true,mostrarPdf});
     } catch(error) { msg('No se pudo cargar el comprobante: '+error.message,'warning'); }
   }
-  let miCaja = caja;
-   let cargarSupervision;
+  const miCaja = caja;
+  let cargarSupervision;
   if (puedeSupervisar) {
     const supervisar = elemento('section',parent);
     supervisar.dataset.vista = 'caja';
@@ -161,8 +161,8 @@ function montarSupervisionCajas(parent, empresa, usuario, sucursales, directorio
       if (actual !== version) return;
       lista.replaceChildren();
       for (const t of filas) {
-        const item = elemento('details', lista, '', 'panel py-2');
-        const encabezado = elemento('summary', item, '', 'fw-semibold');
+        const item = elemento('article', lista, '', 'panel py-2');
+        const encabezado = elemento('div', item, '', 'fw-semibold mb-2');
         const locales = (t.sucursales || []).map(id=>nombres.get(id) || 'Sucursal no disponible');
         const nombre = locales.length ? locales.join(' / ') : 'Sin sucursal registrada';
         elemento('span', encabezado, nombre + ' · ');
@@ -184,14 +184,12 @@ function montarSupervisionCajas(parent, empresa, usuario, sucursales, directorio
         importe('Fondo inicial',usd(t.inicial));
         importe('Total de ventas',usd(total));
         importe('Efectivo esperado',usd(esperado));
-        if (t.cierre) {
-          importe('Efectivo contado',t.contado == null ? '—' : usd(t.contado));
-          const diferencia = Number(t.contado) - esperado;
-          importe('Diferencia',t.contado == null || t.esperado == null ? '—' : diferencia === 0 ? 'Cuadrada' : (diferencia > 0 ? 'Sobrante ' : 'Faltante ') + usd(Math.abs(diferencia)));
-        }
-        elemento('h3', item, 'Cobros por método de pago', 'h6');
-        for (const [medio,nombreMedio] of Object.entries(pagosVenta)) elemento('p',item,nombreMedio+' · '+(cobros[medio]?.cantidad || 0)+' ventas · '+usd(cobros[medio]?.total || 0),'small mb-1');
-        if (t.cierre) {
+        if (!t.cierre) {
+          const detalle=elemento('details',item);
+          elemento('summary',detalle,'Cobros por método de pago','small');
+          for (const [medio,nombreMedio] of Object.entries(pagosVenta)) elemento('p',detalle,nombreMedio+' · '+(cobros[medio]?.cantidad || 0)+' ventas · '+usd(cobros[medio]?.total || 0),'small mb-1');
+        } else {
+          importe('Diferencia',t.contado == null || t.esperado == null ? '—' : Number(t.contado)===esperado?'Cuadrada':(Number(t.contado)>esperado?'Sobrante ':'Faltante ')+usd(Math.abs(Number(t.contado)-esperado)));
           const ver = elemento('button', item, 'Ver conteo de monedas y billetes', 'btn btn-outline-primary btn-sm mt-2');
           ver.type = 'button';
           ver.onclick = () => abrirConteoCaja(document.body, {...t, nombreEmpresa, nombreSucursal:nombre,
@@ -199,7 +197,7 @@ function montarSupervisionCajas(parent, empresa, usuario, sucursales, directorio
             referenciaSucursal:t.origen_sucursal}, usd, null, {soloLectura:true});
         }
       }
-      aviso.textContent = filas.length ? filas.length + ' turno(s) en esta página. Selecciona una caja para ver su detalle.' : 'No hay cajas que coincidan con los filtros.';
+      aviso.textContent = filas.length ? filas.length + ' turno(s) en esta página. Los cierres completos están en Ver conteo.' : 'No hay cajas que coincidan con los filtros.';
       paginas.hidden = offset === 0 && filas.length < 100;
       pagina.textContent = 'Página ' + (Math.floor(offset/100)+1);
       anterior.disabled = offset === 0;
