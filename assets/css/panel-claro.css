@@ -156,3 +156,26 @@ body[data-page="dashboard"] .dan-sidebar {
 @media (prefers-reduced-motion: reduce) {
   .dan-brand-name { transition: none; }
 }
+
+/* Consulta de arqueos históricos: mismos campos, protegidos contra edición. */
+.conteo-caja input[readonly] { background:#f1f5f9; color:#172d46; }
+.conteo-caja .btn[hidden] { display:none!important; }
+.pdf-cierre-caja {
+  width:min(900px,calc(100vw - 16px));
+  max-height:calc(100dvh - 16px);
+  border:1px solid var(--linea);
+  border-radius:12px;
+  padding:12px;
+  background:white;
+  color:var(--dan-text);
+}
+.pdf-cierre-caja::backdrop { background:#18293f88; }
+.pdf-cierre-caja iframe {
+  display:block;
+  width:100%;
+  height:min(73dvh,850px);
+  min-height:160px;
+  border:1px solid var(--linea);
+  border-radius:5px;
+}
+@media(max-width:600px) { .pdf-cierre-caja iframe { height:65dvh; } }
