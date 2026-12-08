@@ -45,7 +45,7 @@ async function abrirGestion(user) {
   const sidebar = $('#menuLateral');
   const menu = $('#menuPanel');
   const backdrop = $('#cerrarMenu');
-  const narrowScreen = window.matchMedia('(max-width: 767.98px)');
+  const narrowScreen = window.matchMedia('(max-width: 767.98px), (pointer: coarse) and (max-width: 1366px)');
   const navButtons = [...sidebar.querySelectorAll('[data-panel]')];
   const titles = { editor: 'Gestionar licencia' };
   const historial = $('#historial');
@@ -110,7 +110,11 @@ async function abrirGestion(user) {
     title.textContent = titles[panel];
     abrirMenu(false);
     actualizarVista();
-    if (focus) title.focus();
+    if (focus) {
+      const heading=panel==='ventas'?detail.querySelector('[data-vista="ventas"] .venta-encabezado h2'):title;
+      window.scrollTo({top:0,behavior:'instant'});
+      (heading||title).focus({preventScroll:true});
+    }
     if (panel === 'actividad') void cargarHistorial();
   }
 
