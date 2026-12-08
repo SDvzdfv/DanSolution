@@ -1,12 +1,29 @@
-function montarCajaReportes(parent, empresa, usuario, vigente) {
+function montarCajaReportes(parent, empresa, usuario, vigente, isSuper = false, sucursales = [], directorio = []) {
   const caja = elemento('section', parent);
   caja.dataset.vista = 'caja';
   const reportes = elemento('section', parent);
   reportes.dataset.vista = 'reportes';
   const usd = cents => monedaVenta.format(Number(cents) / 100);
   let version = 0;
+  let miCaja = caja;
+  let personal;
+  let cargarSupervision;
+  if (isSuper) {
+    cargarSupervision = montarSupervisionCajas(caja, empresa, usuario, sucursales, directorio, usd);
+    personal = elemento('details', caja, '', 'panel mt-3');
+    elemento('summary', personal, 'Mi caja (solo si voy a registrar ventas)', 'fw-semibold');
+    miCaja = elemento('div', personal);
+    personal.ontoggle = () => { if (personal.open) void cargarMiCaja(); };
+  }
 
   async function cargarCaja() {
+    if (isSuper) {
+      await Promise.all([cargarSupervision(), personal.open ? cargarMiCaja() : Promise.resolve()]);
+    } else await cargarMiCaja();
+  }
+
+  async function cargarMiCaja() {
+    const caja = miCaja;
     const actual = ++version;
     caja.textContent = 'Consultando caja…';
     try {
@@ -83,6 +100,98 @@ function montarCajaReportes(parent, empresa, usuario, vigente) {
   }
   form.onsubmit = event => { event.preventDefault(); void cargarReporte(); };
   return { cargarCaja, cargarReporte };
+}
+
+function montarSupervisionCajas(parent, empresa, usuario, sucursales, directorio, usd) {
+  const panel = elemento('section', parent, '', 'mb-3');
+  elemento('h2', panel, 'Supervisión de cajas', 'h5 mb-1');
+  elemento('p', panel, 'Consulta los turnos de la empresa sin abrir tu propia caja. Esta vista es de solo lectura.', 'muted small');
+  const nombres = new Map(sucursales.map(s => [s.id,s.nombre]));
+  const personas = new Map(directorio.map(p => [p.usuario_id,p]));
+  const filtros = elemento('div', panel, '', 'dan-filtros mb-3');
+  const sucursal = elemento('select', elemento('label', filtros, 'Sucursal', 'form-label'), '', 'form-select');
+  sucursal.add(new Option('Todas las sucursales',''));
+  for (const s of sucursales) sucursal.add(new Option(s.nombre,s.id));
+  const estado = elemento('select', elemento('label', filtros, 'Estado de caja', 'form-label'), '', 'form-select');
+  for (const [valor, etiqueta] of [['todas','Todas'],['abiertas','Abiertas'],['cerradas','Cerradas']]) estado.add(new Option(etiqueta,valor));
+  const actualizar = elemento('button', filtros, 'Actualizar cajas', 'btn btn-primary');
+  actualizar.type = 'button';
+  const aviso = elemento('p', panel, '', 'small muted');
+  aviso.setAttribute('role','status');
+  const lista = elemento('div', panel, '', 'd-grid gap-2');
+  const paginas = elemento('div', panel, '', 'd-flex justify-content-between align-items-center gap-2 mt-2');
+  const anterior = elemento('button', paginas, 'Anterior', 'btn btn-sm btn-outline-primary');
+  const pagina = elemento('span', paginas, '', 'small muted');
+  const siguiente = elemento('button', paginas, 'Siguiente', 'btn btn-sm btn-outline-primary');
+  anterior.type = siguiente.type = 'button';
+  paginas.hidden = true;
+  let offset = 0, version = 0;
+  async function cargar() {
+    const actual = ++version;
+    actualizar.disabled = anterior.disabled = siguiente.disabled = true;
+    aviso.textContent = 'Consultando cajas…';
+    try {
+      const filas = await resultado(db.rpc('dan_supervision_cajas', {
+        p_empresa: empresa, p_sucursal: sucursal.value || null, p_estado: estado.value, p_offset: offset
+      }));
+      if (actual !== version) return;
+      lista.replaceChildren();
+      for (const t of filas) {
+        const item = elemento('details', lista, '', 'panel py-2');
+        const encabezado = elemento('summary', item, '', 'fw-semibold');
+        const locales = (t.sucursales || []).map(id=>nombres.get(id) || 'Sucursal no disponible');
+        const nombre = locales.length ? locales.join(' / ') : 'Sin sucursal registrada';
+        elemento('span', encabezado, nombre + ' · ');
+        elemento('span', encabezado, t.cierre ? 'Cerrada' : 'Abierta', t.cierre ? 'badge text-bg-secondary' : 'badge text-bg-success');
+        const persona = personas.get(t.responsable);
+        elemento('p', item, 'Responsable: ' + (t.responsable === usuario ? 'Mi cuenta' : persona?.nombre || persona?.correo || 'ID ' + t.responsable), 'mb-1 small');
+        if (persona?.nombre && persona?.correo) elemento('p', item, persona.correo, 'muted small mb-1');
+        elemento('p', item, 'Apertura: ' + fechaVenta.format(new Date(t.apertura)) + (t.cierre ? ' · Cierre: ' + fechaVenta.format(new Date(t.cierre)) : ''), 'muted small mb-1');
+        elemento('p', item, 'Sucursal según: ' + t.origen_sucursal + (locales.length > 1 ? ' · Los importes corresponden al turno completo, no a una sola sucursal.' : ''), 'muted small mb-2');
+        const cobros = t.cobros || {};
+        const total = Object.values(cobros).reduce((s,p)=>s+Number(p.total || 0),0);
+        const esperado = t.cierre ? Number(t.esperado) : Number(t.inicial) + Number(cobros.efectivo?.total || 0);
+        const datos = elemento('dl', item, '', 'cupos mb-2');
+        function importe(etiqueta, valor) {
+          const bloque = elemento('div', datos, '', 'cupo');
+          elemento('dt', bloque, etiqueta);
+          elemento('dd', bloque, valor, 'mb-0');
+        }
+        importe('Fondo inicial',usd(t.inicial));
+        importe('Total de ventas',usd(total));
+        importe('Efectivo esperado',usd(esperado));
+        if (t.cierre) {
+          importe('Efectivo contado',t.contado == null ? '—' : usd(t.contado));
+          const diferencia = Number(t.contado) - esperado;
+          importe('Diferencia',t.contado == null || t.esperado == null ? '—' : diferencia === 0 ? 'Cuadrada' : (diferencia > 0 ? 'Sobrante ' : 'Faltante ') + usd(Math.abs(diferencia)));
+        }
+        elemento('h3', item, 'Cobros por método de pago', 'h6');
+        for (const [medio,nombreMedio] of Object.entries(pagosVenta)) elemento('p',item,nombreMedio+' · '+(cobros[medio]?.cantidad || 0)+' ventas · '+usd(cobros[medio]?.total || 0),'small mb-1');
+        if (t.cierre && t.denominaciones && Object.keys(t.denominaciones).length) {
+          const conteo = elemento('details', item);
+          elemento('summary', conteo, 'Ver conteo de monedas y billetes', 'small');
+          for (const [clave,cantidad] of Object.entries(t.denominaciones)) {
+            elemento('p', conteo, (clave.startsWith('m')?'Monedas':'Billetes')+' de '+usd(Number(clave.slice(1)))+' · '+cantidad+' unidades','small mb-1');
+          }
+        }
+      }
+      aviso.textContent = filas.length ? filas.length + ' turno(s) en esta página. Selecciona una caja para ver su detalle.' : 'No hay cajas que coincidan con los filtros.';
+      paginas.hidden = offset === 0 && filas.length < 100;
+      pagina.textContent = 'Página ' + (Math.floor(offset/100)+1);
+      anterior.disabled = offset === 0;
+      siguiente.disabled = filas.length < 100;
+    } catch (error) {
+      if (actual !== version) return;
+      lista.replaceChildren();
+      paginas.hidden = true;
+      aviso.textContent = 'No se pudieron consultar las cajas: ' + error.message;
+    } finally { if (actual === version) actualizar.disabled = false; }
+  }
+  const cambiar = () => { offset=0; void cargar(); };
+  sucursal.onchange = estado.onchange = actualizar.onclick = cambiar;
+  anterior.onclick = () => { offset=Math.max(0,offset-100); void cargar(); };
+  siguiente.onclick = () => { offset+=100; void cargar(); };
+  return cargar;
 }
 
 async function abrirConteoCaja(parent, turno, usd, recargar) {
