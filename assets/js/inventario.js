@@ -12,7 +12,7 @@ async function consultarInventario(empresaId, sucursalId) {
 
 function montarInventario(parent, empresaId, puedeEditar, sucursales, manager) {
   const section = elemento('section', parent, '', 'border-top border-secondary pt-3 mb-4');
-  section.dataset.vista = 'inventario';
+  section.dataset.vista = manager ? 'inventario altaProducto' : 'inventario';
   if (!sucursales.length) {
     elemento('p', section, manager ? 'Registra una sucursal para comenzar su inventario.' : 'Pide al administrador que te asigne una sucursal.');
     return;
@@ -23,14 +23,15 @@ function montarInventario(parent, empresaId, puedeEditar, sucursales, manager) {
   for (const local of sucursales) selector.add(new Option(local.nombre, local.id));
   const contenido = elemento('div', section);
   let cargar;
+  let vistaAlta = false;
   function seleccionar() {
     contenido.replaceChildren();
     const local = sucursales.find(s => s.id === selector.value);
     cargar = inventarioLocal(contenido, empresaId, local.id, local.nombre, puedeEditar && local.estado === 'activa');
   }
   seleccionar();
-  selector.onchange = () => { seleccionar(); void cargar(); };
-  return () => cargar();
+  selector.onchange = () => { seleccionar(); void cargar(vistaAlta); };
+  return (alta = false) => { vistaAlta = alta; return cargar(alta); };
 }
 
 function inventarioLocal(section, empresaId, sucursalId, nombreSucursal, puedeEditar) {
@@ -47,7 +48,29 @@ function inventarioLocal(section, empresaId, sucursalId, nombreSucursal, puedeEd
       b.setAttribute('aria-pressed', String(actual));
     }
   }
+  let categorias = [];
+  function llenarCategorias(select, valor) {
+    const nombres = new Set(categorias);
+    if (valor) nombres.add(valor);
+    select.replaceChildren(new Option('Selecciona una categoría', ''), ...[...nombres].map(n => new Option(n, n)));
+    select.value = valor || '';
+  }
   if (puedeEditar) {
+    const nueva = elemento('details', alta, '', 'mb-3');
+    elemento('summary', nueva, 'Agregar categoría');
+    formulario(nueva, 'Nueva categoría', [campo('nombre', 'Nombre de la categoría', {maxLength: 100})], {}, async ({nombre}) => {
+      const respuesta = await db.from('categorias_producto').insert({empresa_id: empresaId, nombre});
+      if (respuesta.error && respuesta.error.code !== '23505') throw new Error(respuesta.error.message);
+      const filas = await resultado(db.from('categorias_producto').select('nombre').eq('empresa_id', empresaId).order('nombre'));
+      categorias = filas.map(c => c.nombre);
+      const elegida = categorias.find(c => c.toLowerCase() === nombre.toLowerCase());
+      for (const select of section.querySelectorAll('select[name="categoria"]')) {
+        llenarCategorias(select, alta.contains(select) ? elegida : select.value);
+      }
+      nueva.querySelector('form').reset();
+      nueva.open = false;
+      msg(respuesta.error ? 'La categoría ya existe.' : 'Categoría agregada.', 'success');
+    });
     for (const [vista, texto] of [['catalogo','Existencias'],['alta','Agregar producto']]) {
       const boton = elemento('button', nav, texto);
       boton.type = 'button';
@@ -111,7 +134,11 @@ function inventarioLocal(section, empresaId, sucursalId, nombreSucursal, puedeEd
     if (loading) return loading;
     refresh.disabled = true;
     status.textContent = 'Consultando inventario…';
-    loading = consultarInventario(empresaId, sucursalId).then(rows => {
+    loading = Promise.all([consultarInventario(empresaId, sucursalId), puedeEditar
+      ? resultado(db.from('categorias_producto').select('nombre').eq('empresa_id', empresaId).order('nombre')) : []]).then(([rows, opciones]) => {
+      categorias = opciones.map(c => c.nombre);
+      const select = alta.querySelector('select[name="categoria"]');
+      if (select) llenarCategorias(select, select.value);
       productos = rows;
       mostrar();
     }).catch(() => {
@@ -127,7 +154,7 @@ function inventarioLocal(section, empresaId, sucursalId, nombreSucursal, puedeEd
     const fields = [
       campo('nombre', 'Nombre del producto', { maxLength: 160 }),
       campo('codigo', 'Código (opcional)', { optional: true, maxLength: 60 }),
-      campo('categoria', 'Categoría', { maxLength: 100 }),
+      campo('categoria', 'Categoría', { options: Object.fromEntries([['','Selecciona una categoría'], ...categorias.map(c => [c,c]), ...(row?.categoria ? [[row.categoria,row.categoria]] : [])]) }),
       campo('mayor', 'Precio al por mayor (USD)', { inputMode: 'decimal' }),
       campo('precio', 'Precio al cliente final (USD)', { inputMode: 'decimal' }),
       campo('stock', 'Stock (cantidad)', { inputMode: 'numeric', pattern: '[0-9]{1,10}', initial: '0' }),
@@ -155,7 +182,7 @@ function inventarioLocal(section, empresaId, sucursalId, nombreSucursal, puedeEd
         if (!saved) throw new Error('El producto cambió. Pulsa Actualizar inventario y vuelve a editarlo.');
       } else {
         await resultado(db.from('inventario').insert({ ...payload, empresa_id: empresaId, sucursal_id: sucursalId }));
-        container.querySelector('form').reset();
+        container.querySelector('input[name="precio"]').form.reset();
         cambiarAlta(false);
       }
       container.open = false;
@@ -164,5 +191,5 @@ function inventarioLocal(section, empresaId, sucursalId, nombreSucursal, puedeEd
     });
   }
 
-  return cargar;
+  return (abrirAlta) => { cambiarAlta(Boolean(abrirAlta) && puedeEditar); return cargar(); };
 }
