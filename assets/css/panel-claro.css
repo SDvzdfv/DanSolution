@@ -190,3 +190,5 @@ body[data-page="dashboard"] .dan-sidebar {
 .dan-stock-table td[colspan] { background:#f7faff;padding:1rem; }
 .dan-stock-table td:nth-child(2) { min-width:150px; }
 .dan-sidebar details > button .dan-nav-label { font-size:.9rem; }
+
+body[data-panel-activo="altaEmpresaPanel"] #gestion > :is(#busquedaEmpresa,label[for="empresaActual"],#empresaActual,#estadoLicencia,#detalleEmpresa) { display:none; }
