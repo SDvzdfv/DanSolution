@@ -1,6 +1,6 @@
 function montarCajaReportes(parent, empresa, usuario, vigente, isSuper = false, sucursales = [], directorio = [], nombreEmpresa = '', correoUsuario = '', puedeSupervisar = isSuper, sucursalesPermitidas = sucursales) {
   const caja = elemento('section', parent);
-  caja.dataset.vista = 'caja';
+  caja.dataset.vista = 'miCaja';
   const reportes = elemento('section', parent);
   reportes.dataset.vista = 'reportes';
   const usd = cents => monedaVenta.format(Number(cents) / 100);
@@ -23,20 +23,15 @@ function montarCajaReportes(parent, empresa, usuario, vigente, isSuper = false, 
     } catch(error) { msg('No se pudo cargar el comprobante: '+error.message,'warning'); }
   }
   let miCaja = caja;
-  let personal;
-  let cargarSupervision;
+   let cargarSupervision;
   if (puedeSupervisar) {
-    cargarSupervision = montarSupervisionCajas(caja, empresa, usuario, sucursalesPermitidas, directorio, usd, nombreEmpresa, isSuper);
-    personal = elemento('details', caja, '', 'panel mt-3');
-    elemento('summary', personal, 'Mi caja (solo si voy a registrar ventas)', 'fw-semibold');
-    miCaja = elemento('div', personal);
-    personal.ontoggle = () => { if (personal.open) void cargarMiCaja(); };
+    const supervisar = elemento('section',parent);
+    supervisar.dataset.vista = 'caja';
+    cargarSupervision = montarSupervisionCajas(supervisar, empresa, usuario, sucursalesPermitidas, directorio, usd, nombreEmpresa, isSuper);
   }
 
   async function cargarCaja() {
-    if (puedeSupervisar) {
-      await Promise.all([cargarSupervision(), personal.open ? cargarMiCaja() : Promise.resolve()]);
-    } else await cargarMiCaja();
+    await cargarMiCaja();
   }
 
   async function cargarMiCaja() {
@@ -96,6 +91,10 @@ function montarCajaReportes(parent, empresa, usuario, vigente, isSuper = false, 
   }
   const desde = fecha('Desde');
   const hasta = fecha('Hasta');
+  const sucursalReporte = elemento('select',elemento('label',form,'Sucursal','form-label'),'', 'form-select');
+  sucursalReporte.add(new Option('Todas las autorizadas',''));
+  for(const s of sucursalesPermitidas) sucursalReporte.add(new Option(s.nombre,s.id));
+  if(sucursalesPermitidas.length===1) { sucursalReporte.value=sucursalesPermitidas[0].id; sucursalReporte.closest('label').hidden=true; }
   elemento('button', form, 'Consultar ventas', 'btn btn-primary');
   const resumen = elemento('div', reportes);
   resumen.setAttribute('aria-live', 'polite');
@@ -108,7 +107,7 @@ function montarCajaReportes(parent, empresa, usuario, vigente, isSuper = false, 
     }
     resumen.textContent = 'Consultando ventas…';
     try {
-      const filas = await resultado(db.rpc('dan_reporte_ventas', { p_empresa: empresa, p_desde: desde.value, p_hasta: hasta.value }));
+      const filas = await resultado(db.rpc('dan_reporte_ventas_sucursal', { p_empresa: empresa, p_desde: desde.value, p_hasta: hasta.value, p_sucursal:sucursalReporte.value || null }));
       if (actual !== consulta) return;
       const total = filas.reduce((sum, f) => sum + Number(f.total), 0);
       const cantidad = filas.reduce((sum, f) => sum + Number(f.operaciones), 0);
@@ -118,7 +117,7 @@ function montarCajaReportes(parent, empresa, usuario, vigente, isSuper = false, 
     } catch (error) { if (actual === consulta) resumen.textContent = error.message; }
   }
   form.onsubmit = event => { event.preventDefault(); void cargarReporte(); };
-  return { cargarCaja, cargarReporte };
+  return { cargarCaja, cargarMiCaja, cargarSupervision, cargarReporte };
 }
 
 function montarSupervisionCajas(parent, empresa, usuario, sucursales, directorio, usd, nombreEmpresa, isSuper = false) {
