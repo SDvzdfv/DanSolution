@@ -68,6 +68,8 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
       version++;
       nueva.hidden = verHoy;
       panel.hidden = !verHoy;
+      section.dataset.titulo = verHoy ? 'Mis ventas de hoy' : 'Nueva venta';
+      if (section.getClientRects().length) document.getElementById('tituloPanel').textContent = section.dataset.titulo;
       for (const [boton, activo] of [[botonHoy, verHoy], [botonNueva, !verHoy]]) {
         boton.type = 'button';
         boton.className = activo ? 'btn btn-primary' : 'btn btn-outline-primary';
