@@ -72,12 +72,15 @@ body:has(.conteo-caja[open]) { overflow: hidden; }
   transform-origin: top left;
 }
 .conteo-caja .conteo-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
-.conteo-caja h2 { font-size: 18px; margin: 0 0 4px; }
-.conteo-caja h3 { font-size: 14px; margin: 0 0 3px; }
-.conteo-caja .table { font-size: inherit; line-height: inherit; margin: 0 0 4px; }
-.conteo-caja .table > :not(caption) > * > * { padding: 2px 5px; }
-.conteo-caja .form-control { font-size: 13px; line-height: 1.2; padding: 1px 4px; min-height: 0; height: 24px; }
-.conteo-caja .btn { font-size: 13px; line-height: 1.2; padding: 4px 10px; }
-.conteo-caja form > .d-flex:last-child { margin-top: 5px; }
+.conteo-caja h2 { font-size: 18px; margin: 0 0 calc(4px + var(--conteo-aire, 0px)); }
+.conteo-caja h3 { font-size: 14px; margin: 0 0 calc(3px + var(--conteo-aire, 0px) * .5); }
+.conteo-caja .table { font-size: inherit; line-height: inherit; margin: 0 0 calc(4px + var(--conteo-aire, 0px)); }
+.conteo-caja .table > :not(caption) > * > * { padding: calc(2px + var(--conteo-aire, 0px) * .35) 5px; }
+.conteo-caja .form-control { font-size: 13px; line-height: 1.2; padding: 1px 4px; min-height: 0; height: calc(24px + var(--conteo-aire, 0px) * .65); }
+.conteo-caja .btn { font-size: 13px; line-height: 1.2; padding: calc(4px + var(--conteo-aire, 0px) * .4) 10px; }
+.conteo-caja form > .d-flex:last-child { margin-top: calc(5px + var(--conteo-aire, 0px)); }
 .conteo-caja p[role="status"] { margin: 3px 0 !important; }
 .conteo-caja p[role="status"]:empty { display: none; }
+
+/* Expandir verticalmente el resumen sin modificar sus columnas. */
+.conteo-caja .conteo-grid > section > .d-flex { padding-block: calc(var(--conteo-aire, 0px) * .2); }
