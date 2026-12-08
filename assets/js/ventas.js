@@ -372,7 +372,7 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
         line.codigo.disabled=line.product.disabled=saving;
         line.quantity.disabled = saving || !producto;
         line.confirmar.disabled = saving || refreshing || !producto;
-        line.confirmar.textContent = confirmado ? '✓ Verificada' : 'Verificar';
+        line.confirmar.textContent = confirmado ? '✓' : 'Verificar';
         line.confirmar.className = confirmado ? 'btn btn-sm btn-outline-success' : 'btn btn-sm btn-outline-primary';
         line.confirmar.setAttribute('aria-label', confirmado ? 'Cantidad verificada' : 'Verificar cantidad');
         line.unitario.readOnly = !confirmado || saving || refreshing;
@@ -412,7 +412,7 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
         return elemento('span', cell);
       }
       const codigoWrap = elemento('div', group, '', 'venta-codigo');
-      const codigo = control(codigoWrap, 'Código del producto', 'input');
+      const codigo = control(codigoWrap, 'Código', 'input');
       codigo.type = 'text';
       codigo.placeholder = 'Código';
       codigo.autocomplete = 'off';
@@ -422,7 +422,7 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
       buscarCodigo.type='button';
       buscarCodigo.setAttribute('aria-label','Buscar por código');
       const buscador = elemento('div', group, '', 'venta-buscador');
-      const product = control(buscador, 'Detalle del producto', 'input');
+      const product = control(buscador, 'Producto', 'input');
       product.placeholder = 'Nombre del producto';
       product.autocomplete = 'off';
       product.enterKeyHint = 'search';
@@ -439,7 +439,7 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
       const confirmar = elemento('button', cantidadWrap, 'Verificar', 'btn btn-sm btn-outline-primary');
       confirmar.type = 'button';
       const precioWrap = elemento('div', group, '', 'venta-precio');
-      const unitario = control(precioWrap, 'V. unitario (USD)', 'input');
+      const unitario = control(precioWrap, 'Precio unitario', 'input');
       unitario.type = 'text';
       unitario.inputMode = 'decimal';
       unitario.placeholder = '0.00';
