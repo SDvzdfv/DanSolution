@@ -2,6 +2,42 @@ function esCategoriaCelular(categoria) {
   return ['celular', 'celulares', 'telefono', 'telefonos'].includes(normalizarBusqueda(categoria));
 }
 
+async function consultarCategorias(empresaId) {
+  const filas=await resultado(db.from('categorias_producto').select('nombre').eq('empresa_id',empresaId).order('nombre'));
+  return filas.map(c=>c.nombre);
+}
+async function registrarCategoria(empresaId,nombre) {
+  const respuesta=await db.from('categorias_producto').insert({empresa_id:empresaId,nombre});
+  if(respuesta.error&&respuesta.error.code!=='23505')throw new Error(respuesta.error.message);
+  return {categorias:await consultarCategorias(empresaId),existente:Boolean(respuesta.error)};
+}
+function montarCategorias(parent,empresaId,puedeEditar) {
+  const section=elemento('section',parent);section.dataset.vista='categorias';
+  elemento('h2',section,'Categorías de productos','h5');
+  const lista=elemento('ul',section,'','list-group mb-3');
+  const estado=elemento('p',section,'','muted small');estado.setAttribute('role','status');
+  let version=0;
+  function pintar(nombres){
+    lista.replaceChildren();
+    for(const nombre of nombres)elemento('li',lista,nombre,'list-group-item');
+    estado.textContent=nombres.length?nombres.length+' categorías':'Todavía no hay categorías.';
+  }
+  async function cargar(){
+    const actual=++version;estado.textContent='Consultando categorías…';
+    try{const nombres=await consultarCategorias(empresaId);if(actual===version)pintar(nombres);}
+    catch(e){if(actual===version)estado.textContent=e.message;}
+  }
+  if(puedeEditar){
+    const alta=elemento('div',section);
+    formulario(alta,'Agregar categoría',[campo('nombre','Nombre de la categoría',{maxLength:100})],{},async({nombre})=>{
+      const {categorias,existente}=await registrarCategoria(empresaId,nombre);
+      version++;pintar(categorias);alta.querySelector('form').reset();
+      msg(existente?'La categoría ya existe.':'Categoría agregada.','success');
+    });
+  }
+  return cargar;
+}
+
 async function consultarInventario(empresaId, sucursalId) {
   const all = [];
   const size = 500;
@@ -58,10 +94,8 @@ function inventarioLocal(section, empresaId, sucursalId, nombreSucursal, puedeEd
     const nueva = elemento('details', alta, '', 'mb-3');
     elemento('summary', nueva, 'Agregar categoría');
     formulario(nueva, 'Nueva categoría', [campo('nombre', 'Nombre de la categoría', {maxLength: 100})], {}, async ({nombre}) => {
-      const respuesta = await db.from('categorias_producto').insert({empresa_id: empresaId, nombre});
-      if (respuesta.error && respuesta.error.code !== '23505') throw new Error(respuesta.error.message);
-      const filas = await resultado(db.from('categorias_producto').select('nombre').eq('empresa_id', empresaId).order('nombre'));
-      categorias = filas.map(c => c.nombre);
+      const registro=await registrarCategoria(empresaId,nombre);
+      categorias = registro.categorias;
       const elegida = categorias.find(c => c.toLowerCase() === nombre.toLowerCase());
       for (const select of section.querySelectorAll('select[name="categoria"]')) {
         llenarCategorias(select, alta.contains(select) ? elegida : select.value);
@@ -69,7 +103,7 @@ function inventarioLocal(section, empresaId, sucursalId, nombreSucursal, puedeEd
       }
       nueva.querySelector('form').reset();
       nueva.open = false;
-      msg(respuesta.error ? 'La categoría ya existe.' : 'Categoría agregada.', 'success');
+      msg(registro.existente ? 'La categoría ya existe.' : 'Categoría agregada.', 'success');
     });
     editor(alta);
     cambiarAlta(false);
@@ -178,8 +212,8 @@ function inventarioLocal(section, empresaId, sucursalId, nombreSucursal, puedeEd
     refresh.disabled = true;
     status.textContent = 'Consultando inventario…';
     loading = Promise.all([consultarInventario(empresaId, sucursalId), puedeEditar
-      ? resultado(db.from('categorias_producto').select('nombre').eq('empresa_id', empresaId).order('nombre')) : []]).then(([rows, opciones]) => {
-      categorias = opciones.map(c => c.nombre);
+      ? consultarCategorias(empresaId) : []]).then(([rows, opciones]) => {
+      categorias = opciones;
       const select = alta.querySelector('select[name="categoria"]');
       if (select) { llenarCategorias(select, select.value); select.dispatchEvent(new Event('change')); }
       productos = rows;
