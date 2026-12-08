@@ -7,7 +7,7 @@ async function consultarInventario(empresaId, sucursalId) {
   const size = 500;
   for (let offset = 0; ; offset += size) {
     const page = await resultado(db.from('inventario')
-      .select('id,nombre,codigo,categoria,precio_mayor_centavos,precio_centavos,existencias,activo,imeis')
+      .select('id,nombre,codigo,categoria,precio_mayor_centavos,precio_centavos,existencias,activo,imeis,imeis_vendidos')
       .eq('empresa_id', empresaId).eq('sucursal_id', sucursalId).order('nombre').order('id').range(offset, offset + size - 1));
     all.push(...page);
     if (page.length < size) return all;
@@ -119,9 +119,9 @@ function inventarioLocal(section, empresaId, sucursalId, nombreSucursal, puedeEd
         const pares = row.imeis || [];
         const imeis = elemento('details', entry, '', 'mb-2');
         elemento('summary', imeis, 'IMEI registrados: ' + pares.length);
-        elemento('p', imeis, 'Registro de equipos ingresados; no distingue equipos vendidos.', 'muted small mb-1');
+        elemento('p', imeis, 'Consulta los equipos registrados y su estado de venta.', 'muted small mb-1');
         if (!pares.length) elemento('p', imeis, 'Todavía no hay IMEI registrados.', 'muted small');
-        for (const [i, par] of pares.entries()) elemento('p', imeis, 'Equipo ' + (i+1) + ' · IMEI 1: ' + par.imei1 + ' · IMEI 2: ' + par.imei2, 'small mb-1 text-break');
+        for (const [i, par] of pares.entries()) elemento('p', imeis, 'Equipo ' + (i+1) + ' · IMEI 1: ' + par.imei1 + ' · IMEI 2: ' + par.imei2 + ((row.imeis_vendidos || []).some(p => p.imei1 === par.imei1 && p.imei2 === par.imei2) ? ' · Vendido' : ' · Disponible'), 'small mb-1 text-break');
       }
       if (puedeEditar) {
         const details = elemento('details', entry);
@@ -234,7 +234,7 @@ function inventarioLocal(section, empresaId, sucursalId, nombreSucursal, puedeEd
         paresInputs.push([0,1].map(j => {
           const label = elemento('label', fila, 'IMEI ' + (j+1), 'col-12 col-sm-6 small');
           const input = elemento('input', label, '', 'form-control form-control-sm');
-          Object.assign(input,{type:'text',inputMode:'numeric',maxLength:15,pattern:'[0-9]{15}',required:obligatorio,autocomplete:'off',value:borradores[i]?.[j] || ''});
+          Object.assign(input,{type:'text',inputMode:'numeric',maxLength:15,pattern:'[0-9]{15}',required:obligatorio,readOnly:Boolean(previos[i] && (row?.imeis_vendidos || []).some(p=>p.imei1===previos[i].imei1 && p.imei2===previos[i].imei2)),autocomplete:'off',value:borradores[i]?.[j] || ''});
           return input;
         }));
       }
