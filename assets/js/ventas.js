@@ -149,32 +149,46 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
         .filter(x => x.orden < 4).sort((a,b) => a.orden-b.orden).map(x=>x.item);
     }
 
+    function elegirProducto(line, item, enfocar = true) {
+      line.productoId = item.id;
+      line.imeis = [];
+      line.product.value = item.nombre;
+      line.codigo.value = item.codigo || '';
+      line.resultados.replaceChildren();
+      actualizarTotal();
+      if (esCategoriaCelular(item.categoria)) seleccionarImeis(line);
+      else if (enfocar) line.quantity.focus();
+    }
+
+    function confirmarCodigo(line, enfocar = true) {
+      if (line.productoId || line.campoBusqueda !== 'codigo') return;
+      line.resultados.replaceChildren();
+      const codigo = normalizar(line.codigo.value);
+      if (!codigo) return;
+      if (refreshing || saving) return;
+      const exactos = [...products.values()].filter(item => item.codigo && normalizar(item.codigo) === codigo);
+      if (exactos.length === 1) {
+        elegirProducto(line, exactos[0], enfocar);
+      } else {
+        const texto = exactos.length ? 'Código repetido. Busca por detalle.' : 'Código no encontrado en el stock disponible.';
+        elemento('small', line.resultados, texto, 'text-danger');
+      }
+    }
+
     function buscarProducto(line) {
-      const { product, codigo, resultados } = line;
+      const { product, resultados } = line;
       resultados.replaceChildren();
-      const porCodigo = line.campoBusqueda === 'codigo';
-      const consulta = normalizar(porCodigo ? codigo.value : product.value);
+      if (line.campoBusqueda === 'codigo') return;
+      const consulta = normalizar(product.value);
       if (!consulta || line.productoId) return;
-      const encontrados = coincidenciasProducto(products.values(), consulta, porCodigo);
-      const exactos = encontrados.filter(item => item.codigo && normalizar(item.codigo) === consulta);
+      const encontrados = coincidenciasProducto(products.values(), consulta);
       if (!encontrados.length) elemento('small', resultados, 'Sin coincidencias.');
       for (const item of encontrados.slice(0, 8)) {
-        const opcion = elemento('button', resultados, item.nombre + (item.codigo ? ' · ' + item.codigo : '')
-          + ' · ' + monedaVenta.format(item.precio_centavos / 100) + ' · Stock ' + item.existencias, 'venta-coincidencia');
+        const opcion = elemento('button', resultados, item.nombre, 'venta-coincidencia');
         opcion.type = 'button';
-        if (exactos.length === 1 && exactos[0].id === item.id) opcion.dataset.codigoExacto = 'true';
-        opcion.onclick = () => {
-          line.productoId = item.id;
-          line.imeis = [];
-          product.value = item.nombre;
-          codigo.value = item.codigo || '';
-          resultados.replaceChildren();
-          actualizarTotal();
-          if (esCategoriaCelular(item.categoria)) seleccionarImeis(line);
-          else line.quantity.focus();
-        };
+        opcion.onclick = () => elegirProducto(line, item);
       }
-      if (encontrados.length > 8) elemento('small', resultados, 'Escribe más del nombre o código para afinar la búsqueda.');
+      if (encontrados.length > 8) elemento('small', resultados, 'Escribe más del nombre para afinar la búsqueda.');
     }
 
     let consulta = 0;
@@ -351,13 +365,19 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
         if (event.key === 'Enter' || event.key === 'ArrowDown') {
           event.preventDefault();
           const first = resultados.querySelector('button');
-          const exacto = resultados.querySelector('button[data-codigo-exacto="true"]');
-          if (event.key === 'Enter' && exacto) exacto.click();
-          else if (event.key === 'Enter' && resultados.querySelectorAll('button').length === 1) first.click();
+          if (event.key === 'Enter' && resultados.querySelectorAll('button').length === 1) first.click();
           else first?.focus();
         }
       };
-      codigo.onkeydown = product.onkeydown = navegarResultados;
+      product.onkeydown = navegarResultados;
+      codigo.onkeydown = event => {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          confirmarCodigo(line);
+        }
+      };
+      codigo.onchange = () => confirmarCodigo(line, false);
+      codigo.title = 'Escribe el código completo y presiona Enter';
       lines.push(line);
       remove.onclick = () => {
         if (lines.length === 1) return;
