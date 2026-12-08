@@ -259,11 +259,12 @@ async function abrirGestion(user) {
   }
 
   function seleccionarPanel(next, focus = true) {
-    if (['usuarios', 'sucursales', 'altaProducto', 'administradas'].includes(next) && !isSuper && memberships.get(selector.value)?.rol !== 'administrador') return;
-    if (['licencias', 'actividad', 'editor'].includes(next) && !isSuper) return;
+    if (['usuarios', 'sucursales', 'altaSucursal', 'altaProducto', 'administradas'].includes(next) && !isSuper && memberships.get(selector.value)?.rol !== 'administrador') return;
+    if (['licencias', 'actividad', 'editor', 'asignarSucursales'].includes(next) && !isSuper) return;
     if (next === 'licenciaEmpresa' && memberships.get(selector.value)?.rol !== 'administrador') return;
     panel = next;
     if (next === 'altaProducto' || next === 'inventario') $('#menuInventarioAdmin').open = true;
+    if (['altaSucursal','sucursales','asignarSucursales'].includes(next)) $('#menuSucursales').open = true;
     recordarVista();
     for (const button of navButtons) {
       if (button.dataset.panel === (panel === 'editor' ? 'licencias' : panel)) button.setAttribute('aria-current', 'page');
@@ -418,9 +419,10 @@ async function abrirGestion(user) {
     sidebar.querySelector('[data-panel="altaProducto"]').hidden = !gestionaCuentas;
     sidebar.querySelector('[data-panel="usuarios"]').hidden = !gestionaCuentas;
     sidebar.querySelector('[data-panel="inventario"]').hidden = false;
-    sidebar.querySelector('[data-panel="sucursales"]').hidden = !gestionaCuentas;
+    $('#menuSucursales').hidden = !gestionaCuentas;
+    sidebar.querySelector('[data-panel="asignarSucursales"]').hidden = !isSuper;
     sidebar.querySelector('[data-panel="administradas"]').hidden = !gestionaCuentas;
-    if (!gestionaCuentas && ['usuarios', 'sucursales', 'altaProducto', 'administradas'].includes(panel)) seleccionarPanel('empresas', false);
+    if (!gestionaCuentas && ['usuarios', 'sucursales', 'altaSucursal', 'asignarSucursales', 'altaProducto', 'administradas'].includes(panel)) seleccionarPanel('empresas', false);
     const receipt = $('#altaResultado');
     if (receipt.dataset.empresa !== empresa?.id) {
       receipt.replaceChildren();
@@ -559,14 +561,24 @@ async function abrirGestion(user) {
     cajaReportes = montarCajaReportes(detail, id, user.id, vigente, isSuper, sucursales.rows, directorio.data || [], empresa.nombre, user.email || '', manager, permitidas);
     vistaVentas = montarVentas(detail, id, user.id, sucursales.rows, vigente && (isSuper || Boolean(role)), manager ? undefined : membership?.sucursal_id || null);
     const branchFields = [datosEmpresa[0], datosEmpresa[2]];
-    if (manager) seccion(detail, 'Sucursales', sucursales.rows, branchFields, {
-      view: 'sucursales',
-      searchPlaceholder: 'Nombre de sucursal',
-      filters: filtrosDe(id, 'sucursales'),
-      addLabel: 'Agregar sucursal',
-      add: write && (payload => guardar(db.from('sucursales').insert({ ...payload, empresa_id: id }))),
-      edit: write && ((row, payload) => guardar(db.from('sucursales').update(payload).eq('id', row.id).eq('empresa_id', id)))
-    });
+    if (manager) {
+      const alta = elemento('section', detail, '', 'mb-3');
+      alta.dataset.vista = 'altaSucursal';
+      elemento('h2', alta, 'Nueva sucursal', 'h5');
+      elemento('p', alta, 'Registra una sucursal de esta empresa. Si la crea un administrador, la supervisión de caja se le asigna automáticamente.', 'muted small');
+      if (empresa.tipo !== 'demo' && license) {
+        elemento('p', alta, 'Sucursales registradas: ' + sucursales.count + ' de ' + license.limite_sucursales, 'small');
+      }
+      if (write) formulario(alta, 'Datos de la sucursal', branchFields, {}, payload => guardar(db.from('sucursales').insert({ ...payload, empresa_id: id })));
+      else elemento('p', alta, 'No puedes registrar sucursales con la licencia actual.', 'muted');
+      const propias = isSuper ? sucursales.rows : permitidas;
+      seccion(detail, isSuper ? 'Sucursales de la empresa' : 'Mis sucursales', propias, branchFields, {
+        view: 'sucursales',
+        searchPlaceholder: 'Nombre de sucursal',
+        filters: filtrosDe(id, 'sucursales'),
+        edit: write && ((row, payload) => guardar(db.from('sucursales').update(payload).eq('id', row.id).eq('empresa_id', id)))
+      });
+    }
     if (manager) seccion(detail, 'Negocios del cliente', administradas.rows, datosEmpresa, {
       view: 'administradas',
       searchPlaceholder: 'Nombre o RUC',
@@ -650,9 +662,9 @@ async function abrirGestion(user) {
       edit: write && ((row, payload) => guardar(db.from('usuarios_empresas').update(payload).eq('id', row.id).eq('empresa_id', id)))
     });
     if (isSuper) {
-      const supervisor = elemento('details', detail, '', 'panel mt-3');
-      supervisor.dataset.vista = 'usuarios';
-      elemento('summary', supervisor, 'Asignar sucursales para supervisar cajas', 'fw-semibold');
+      const supervisor = elemento('section', detail, '', 'panel mt-3');
+      supervisor.dataset.vista = 'asignarSucursales';
+      elemento('h2', supervisor, 'Asignar sucursales para supervisar cajas', 'h5');
       elemento('p', supervisor, 'Las sucursales creadas por un administrador se le asignan automáticamente. Usa este formulario solo para agregar o quitar permisos adicionales. La sucursal principal de su cuenta también está incluida.', 'muted small');
       const administradores = miembros.filter(m=>m.rol==='administrador' && m.estado==='activo');
       const form = elemento('form', supervisor);
