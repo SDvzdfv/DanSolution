@@ -9,14 +9,14 @@
 .venta-herramientas h3{font-size:1rem;font-weight:650;margin:0}
 .venta-aviso{font-size:.88rem;margin:0 0 8px}
 .venta-detalle{min-height:180px}
-.venta-columnas,.venta-fila{display:grid;grid-template-columns:minmax(55px,.7fr) minmax(120px,3fr) minmax(68px,.75fr) 1fr 1fr auto;gap:10px;align-items:center;padding:8px}
+.venta-columnas,.venta-fila{display:grid;align-items:center;padding:8px}
 .venta-columnas{background:var(--azul);color:white;border-radius:4px;font-size:.82rem}
 .venta-fila{border:0;border-bottom:1px solid #dae1e9;margin:0 0 8px;min-width:0}
 .venta-celda{overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .venta-celda small{display:none}
 .venta-pie{border-top:3px solid var(--azul);padding:16px 0 0;margin-top:16px}
 .venta-pie strong{font-size:2rem;margin-left:auto;font-variant-numeric:tabular-nums}
-@media(min-width:801px){.venta-fila label{font-size:0}.venta-fila label :is(select,input){font-size:.95rem;margin:0!important}.venta-columnas,.venta-fila{grid-template-columns:minmax(50px,.7fr) minmax(110px,3fr) minmax(65px,.8fr) 1fr 1fr 65px}}
+@media(min-width:801px){.venta-fila label{font-size:0}.venta-fila label :is(select,input){font-size:.95rem;margin:0!important}}
 @media(max-width:800px){.venta-datos,.venta-fila{grid-template-columns:repeat(2,minmax(0,1fr))}.venta-datos label:first-child,.venta-fila .venta-buscador{grid-column:1/-1}.venta-columnas{display:none}.venta-fila{border:1px solid #ccd6e2;border-radius:6px;padding:12px}.venta-celda small{display:block;color:#465c74}.venta-fila .venta-buscador{grid-row:1}.venta-pie button{width:100%}}
 
 /* La vista de ventas ocupa el espacio disponible junto al menú lateral. */
@@ -47,7 +47,7 @@
   padding-block: 4px;
 }
 #panelPrincipal:has([data-vista="ventas"]:not([hidden])) > :is(#tituloPanel, p.muted),
-#gestion:has([data-vista="ventas"]:not([hidden])) > :is(#busquedaEmpresa, label[for="empresaActual"]) { display: none; }
+#gestion:has([data-vista="ventas"]:not([hidden])) > #busquedaEmpresa { display: none; }
 #gestion:has([data-vista="ventas"]:not([hidden])) > #empresaActual { margin-bottom: 4px !important; }
 #gestion:has([data-vista="ventas"]:not([hidden])) > #estadoLicencia { margin-bottom: 2px; }
 #gestion:has(.venta-hoja):has([data-vista="ventas"]:not([hidden])),
@@ -65,13 +65,11 @@
 .venta-datos { padding-block: 4px; gap: 6px; }
 .venta-herramientas { margin: 4px 0; }
 .venta-detalle > div:not(.venta-columnas) { flex: 1; min-height: 0; overflow-y: auto; }
-.venta-detalle > button { align-self: flex-start; margin-block: 3px; }
 .venta-pie { padding-top: 4px; margin-top: 0; gap: 8px; }
 .venta-hoja p:empty { display: none; }
 @media(max-width:800px) {
   .venta-encabezado h2 { font-size: 1.1rem; }
   .venta-fila { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 4px; padding: 5px; }
-  .venta-fila .venta-buscador { grid-column: 1/-1; }
   .venta-pie button { width: auto; }
   .venta-pie strong { font-size: 1.4rem; }
   .venta-hoja :is(select,input) { padding-block: 4px; }
@@ -90,10 +88,7 @@
 .venta-codigo label { width: 100%; }
 .venta-resultados { grid-column: 1/-1; min-width: 0; }
 .venta-resultados:empty { display: none; }
-@media(min-width:801px) {
-  .venta-columnas,.venta-fila { grid-template-columns:clamp(62px,7vw,96px) minmax(130px,3fr) minmax(65px,.8fr) 1fr 1fr 65px; }
-}
-@media(max-width:800px) {
+ @media(max-width:800px) {
   .venta-fila .venta-codigo { grid-column:1; grid-row:1; }
   .venta-fila .venta-buscador { grid-column:2/-1; grid-row:1; }
 }
@@ -118,3 +113,6 @@
 @media(max-width:800px) {
   .venta-acciones { grid-column:1/-1; }
 }
+
+.venta-datos:has(label[hidden]) { grid-template-columns:2fr 1fr; }
+@media(max-width:800px){.venta-datos:has(label[hidden]) { grid-template-columns:1fr; }}
