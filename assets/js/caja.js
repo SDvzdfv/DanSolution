@@ -189,6 +189,9 @@ function montarSupervisionCajas(parent, empresa, usuario, sucursales, directorio
         importe('Total de ventas',usd(total));
         importe('Efectivo esperado',usd(esperado));
         if (!t.cierre) {
+          const revisar = elemento('button', item, 'Ver panel de cierre', 'btn btn-outline-primary btn-sm mb-2');
+          revisar.type = 'button';
+          revisar.onclick = () => abrirConteoCaja(document.body, {...t, nombreSucursal:nombre}, usd, null, {vistaPrevia:true});
           const detalle=elemento('details',item);
           elemento('summary',detalle,'Cobros por método de pago','small');
           for (const [medio,nombreMedio] of Object.entries(pagosVenta)) elemento('p',detalle,nombreMedio+' · '+(cobros[medio]?.cantidad || 0)+' ventas · '+usd(cobros[medio]?.total || 0),'small mb-1');
@@ -222,6 +225,7 @@ function montarSupervisionCajas(parent, empresa, usuario, sucursales, directorio
 
 async function abrirConteoCaja(parent, turno, usd, recargar, opciones = {}) {
   const soloLectura = opciones.soloLectura === true;
+  const vistaPrevia = opciones.vistaPrevia === true;
   const tieneConteo = Boolean(turno.denominaciones && Object.keys(turno.denominaciones).length);
   const dialog = elemento('dialog', parent, '', 'conteo-caja');
   dialog.setAttribute('aria-label', 'Conteo de monedas y billetes');
@@ -233,6 +237,7 @@ async function abrirConteoCaja(parent, turno, usd, recargar, opciones = {}) {
     elemento('p',form,'Apertura: '+fechaVenta.format(new Date(turno.apertura))+' · Cierre: '+fechaVenta.format(new Date(turno.cierre)),'small muted mb-1');
     if (!tieneConteo) elemento('p',form,'Este cierre no conserva el desglose de denominaciones. Se muestran los totales registrados.','small text-secondary mb-1');
   }
+  if (vistaPrevia) elemento('p', form, turno.nombreSucursal + ' · Caja abierta. El conteo es provisional.', 'small muted mb-1');
   const grid = elemento('div', form, '', 'conteo-grid');
   const grupos = [];
   let esperado;
@@ -279,11 +284,11 @@ async function abrirConteoCaja(parent, turno, usd, recargar, opciones = {}) {
   const aviso = elemento('p', form, '', 'mt-2');
   aviso.setAttribute('role', 'status');
   const acciones = elemento('div', form, '', 'd-flex gap-2 justify-content-end conteo-acciones');
-  const cancelar = elemento('button', acciones, soloLectura ? 'Cerrar' : 'Cancelar', 'btn btn-outline-secondary');
+  const cancelar = elemento('button', acciones, vistaPrevia ? 'Salir del panel' : soloLectura ? 'Cerrar' : 'Cancelar', 'btn btn-outline-secondary');
   cancelar.type = 'button';
   cancelar.onclick = () => dialog.close();
   const guardar = elemento('button', acciones, 'Confirmar cierre', 'btn btn-primary');
-  guardar.hidden = soloLectura;
+  guardar.hidden = soloLectura || vistaPrevia;
   let abrirPdf;
   if (soloLectura) {
     const botones = montarAccionesPdf(acciones,turno,usd);
@@ -308,13 +313,13 @@ async function abrirConteoCaja(parent, turno, usd, recargar, opciones = {}) {
     const delta = contado - esperado;
     diferencia.textContent = esperado === undefined || contado == null ? '—' : delta === 0 ? 'Caja cuadrada'
       : (delta > 0 ? 'Sobrante ' : 'Faltante ') + usd(Math.abs(delta));
-    guardar.disabled = soloLectura || ocupado || esperado === undefined || !form.checkValidity();
+    guardar.disabled = vistaPrevia || soloLectura || ocupado || esperado === undefined || !form.checkValidity();
   }
   async function cargarResumen() {
     esperado = undefined;
     sistema.textContent = '…';
     calcular();
-    const filas = soloLectura ? Object.entries(turno.cobros || {}).map(([medio,f])=>({medio,...f})) : await resultado(db.rpc('dan_cobros_turno', {p_caja: turno.id}));
+    const filas = soloLectura || vistaPrevia ? Object.entries(turno.cobros || {}).map(([medio,f])=>({medio,...f})) : await resultado(db.rpc('dan_cobros_turno', {p_caja: turno.id}));
     pagos.replaceChildren();
     elemento('h3', pagos, 'Cobros del turno', 'h6');
     esperado = Number(turno.inicial);
@@ -334,7 +339,7 @@ async function abrirConteoCaja(parent, turno, usd, recargar, opciones = {}) {
   form.oninput = calcular;
   form.onsubmit = async event => {
     event.preventDefault();
-    if (soloLectura || guardar.disabled || !window.confirm('¿Confirmar el cierre con ' + usd(contado) + ' en efectivo?')) return;
+    if (vistaPrevia || soloLectura || guardar.disabled || !window.confirm('¿Confirmar el cierre con ' + usd(contado) + ' en efectivo?')) return;
     ocupado = true;
     cancelar.disabled = true;
     calcular();
