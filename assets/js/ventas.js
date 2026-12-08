@@ -1,3 +1,12 @@
+const SERVICIO_SIN_MARCA = Object.freeze({
+  id: '00000000-0000-4000-8000-000000000001',
+  codigo: '001',
+  nombre: 'Servicios sin marca',
+  categoria: 'Servicios sin marca',
+  precio_centavos: null,
+  existencias: Infinity
+});
+
 const pagosVenta = { efectivo: 'Efectivo', transferencia: 'Transferencia', tarjeta: 'Tarjeta', otro: 'Otro' };
 const monedaVenta = new Intl.NumberFormat('es-EC', { style: 'currency', currency: 'USD' });
 const fechaVenta = new Intl.DateTimeFormat('es-EC', {
@@ -167,7 +176,7 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
       line.productoId = item.id;
       line.imeis = [];
       line.cantidadConfirmada = null;
-      line.unitario.value = (item.precio_centavos / 100).toFixed(2);
+      line.unitario.value = item.precio_centavos == null ? '' : (item.precio_centavos / 100).toFixed(2);
       line.product.value = item.nombre;
       line.codigo.value = item.codigo || '';
       line.resultados.replaceChildren();
@@ -218,6 +227,7 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
         if (actual !== consulta) return;
         products = new Map(rows.filter(product => product.activo && product.existencias > 0)
           .map(product => [product.id, product]));
+        if (branch.value) products.set(SERVICIO_SIN_MARCA.id, SERVICIO_SIN_MARCA);
         for (const line of lines) {
           const seleccionado = products.get(line.productoId);
           if (seleccionado) { line.product.value = seleccionado.nombre; line.codigo.value = seleccionado.codigo || ''; }
