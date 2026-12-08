@@ -84,7 +84,8 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
     const form = elemento('form', section, '', 'venta-hoja');
     form.dataset.bsTheme = 'light';
     const encabezado = elemento('header', form, '', 'venta-encabezado');
-    elemento('h2', encabezado, 'Comprobante de venta');
+    const tituloVenta=elemento('h2', encabezado, 'Comprobante de venta');
+    tituloVenta.tabIndex=-1;
     const fecha = elemento('time', encabezado, new Intl.DateTimeFormat('es-EC', {
       dateStyle: 'medium', timeZone: 'America/Guayaquil'
     }).format(new Date()));
@@ -114,14 +115,28 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
     cabecera.setAttribute('aria-hidden', 'true');
     for (const nombre of ['Código', 'Detalle', 'Cantidad', 'V. unitario', 'Importe', 'Acciones']) elemento('span', cabecera, nombre);
     const list = elemento('div', tabla);
+    const status = elemento('p', form, '', 'venta-estado');
+    status.setAttribute('role', 'status');
     const pie = elemento('div', form, '', 'venta-pie');
     elemento('span', pie, 'Total a cobrar');
     const total = elemento('strong', pie);
     total.setAttribute('aria-live', 'polite');
     const submit = elemento('button', pie, 'Guardar venta', 'btn btn-primary');
     submit.type = 'submit';
-    const status = elemento('p', form, '', 'mt-2 mb-0');
-    status.setAttribute('role', 'status');
+    const tactil = window.matchMedia('(pointer:coarse), (max-width:1099.98px)');
+    // Evitar que el pie flotante reduzca el área de edición con el teclado abierto.
+    function ajustarTeclado(){
+      const viewport=window.visualViewport;
+      const editando=form.contains(document.activeElement)&&document.activeElement.matches('input:not([readonly]),textarea');
+      form.classList.toggle('venta-teclado',Boolean(tactil.matches&&editando&&viewport&&window.innerHeight-viewport.height>100));
+    }
+    window.visualViewport?.addEventListener('resize',ajustarTeclado);
+    form.addEventListener('focusin',ajustarTeclado);
+    form.addEventListener('focusout',()=>requestAnimationFrame(ajustarTeclado));
+    const observadorVenta=new MutationObserver(()=>{
+      if(!form.isConnected){window.visualViewport?.removeEventListener('resize',ajustarTeclado);observadorVenta.disconnect();}
+    });
+    observadorVenta.observe(parent,{childList:true,subtree:true});
     const lines = [];
     let products = new Map();
     let refreshing = false;
@@ -157,7 +172,7 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
       line.codigo.value = item.codigo || '';
       line.resultados.replaceChildren();
       actualizarTotal();
-      if (enfocar) line.quantity.focus();
+      if (enfocar && !tactil.matches) line.quantity.focus();
     }
 
     function confirmarCodigo(line, enfocar = true) {
@@ -246,7 +261,7 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
       line.cantidadConfirmada = cantidad;
       status.textContent = '';
       actualizarTotal();
-      if (enfocar) { line.unitario.focus(); line.unitario.select(); }
+      if (enfocar && !tactil.matches) { line.unitario.focus(); line.unitario.select(); }
       return true;
     }
 
@@ -340,6 +355,7 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
 
     function enfocarSiguiente(line) {
       const siguiente = lines.slice(lines.indexOf(line) + 1).find(filaVacia) || lines.find(filaVacia);
+      if(tactil.matches)return;
       if (siguiente) siguiente.codigo.focus();
       else submit.focus();
     }
@@ -350,9 +366,13 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
         const parcial = (Number.isInteger(cantidad) && cantidad >= 1 && cantidad <= 100000 ? cantidad * (precio_centavos || 0) : 0);
         const producto = products.get(line.productoId);
         const confirmado = Boolean(producto && line.cantidadConfirmada === cantidad && Number.isInteger(cantidad) && cantidad >= 1 && cantidad <= producto.existencias);
+        line.group.classList.toggle('venta-seleccionada',Boolean(producto));
+        line.group.classList.toggle('venta-vacia',filaVacia(line));
+        line.buscarCodigo.disabled=saving||refreshing||!line.codigo.value.trim();
+        line.codigo.disabled=line.product.disabled=saving;
         line.quantity.disabled = saving || !producto;
         line.confirmar.disabled = saving || refreshing || !producto;
-        line.confirmar.textContent = confirmado ? '✓' : 'Verificar';
+        line.confirmar.textContent = confirmado ? '✓ Verificada' : 'Verificar';
         line.confirmar.className = confirmado ? 'btn btn-sm btn-outline-success' : 'btn btn-sm btn-outline-primary';
         line.confirmar.setAttribute('aria-label', confirmado ? 'Cantidad verificada' : 'Verificar cantidad');
         line.unitario.readOnly = !confirmado || saving || refreshing;
@@ -371,6 +391,8 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
         }
       }
       total.textContent = monedaVenta.format(amount / 100);
+      customer.disabled=payment.disabled=saving;
+      branch.disabled=vendedor||saving;
       submit.disabled = saving || refreshing || !products.size || !lines.some(line => !filaVacia(line));
       for (const line of lines) {
         line.remove.hidden = filaVacia(line);
@@ -396,6 +418,9 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
       codigo.autocomplete = 'off';
       codigo.enterKeyHint = 'search';
       codigo.spellcheck = false;
+      const buscarCodigo=elemento('button',codigoWrap,'Buscar','btn btn-outline-primary venta-buscar-codigo');
+      buscarCodigo.type='button';
+      buscarCodigo.setAttribute('aria-label','Buscar por código');
       const buscador = elemento('div', group, '', 'venta-buscador');
       const product = control(buscador, 'Detalle del producto', 'input');
       product.placeholder = 'Nombre del producto';
@@ -427,7 +452,8 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
       remove.type = 'button';
       const resultados = elemento('div', group, '', 'venta-resultados');
       resultados.setAttribute('aria-label', 'Coincidencias de productos');
-      const line = { product, productoId: null, resultados, quantity, remove, codigo, unitario, importe, imeis: [], imeiButton, confirmar, cantidadConfirmada: null, campoBusqueda: 'detalle' };
+      const line = { group, buscarCodigo, product, productoId: null, resultados, quantity, remove, codigo, unitario, importe, imeis: [], imeiButton, confirmar, cantidadConfirmada: null, campoBusqueda: 'detalle' };
+      buscarCodigo.onclick=()=>{confirmarCodigo(line,false);};
       imeiButton.onclick = () => seleccionarImeis(line);
       confirmar.onclick = () => verificarCantidad(line);
       quantity.oninput = () => { line.cantidadConfirmada = null; line.imeis = []; actualizarTotal(); };
@@ -464,7 +490,7 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
         }
       };
       codigo.onchange = () => confirmarCodigo(line, false);
-      codigo.title = 'Escribe el código completo y presiona Enter';
+      codigo.title = 'Escribe el código completo y pulsa Buscar o Enter';
       lines.push(line);
       remove.onclick = () => {
         if (saving) return;
@@ -500,8 +526,11 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
       for (const [index, { producto_id, cantidad, precio_centavos, imeis }] of items.entries()) {
         if (!producto_id || !Number.isInteger(cantidad) || cantidad < 1 || cantidad > 100000) {
           status.textContent = 'Selecciona un producto e ingresa una cantidad válida en cada línea.';
+          msg(status.textContent,'warning');
+          activas[index].group.scrollIntoView({block:'center'});
           return;
         }
+        if(!products.has(producto_id)){status.textContent='El producto ya no está disponible.';msg(status.textContent,'warning');return;}
         const totalUnits = (cantidades.get(producto_id) || 0) + cantidad;
         if (totalUnits > products.get(producto_id).existencias) {
           status.textContent = 'La cantidad supera el stock de ' + products.get(producto_id).nombre + '.';
