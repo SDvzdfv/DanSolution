@@ -17,22 +17,23 @@ function montarCajaReportes(parent, empresa, usuario, vigente) {
       const abierta = turnos.find(t => !t.cierre);
       elemento('h2', caja, abierta ? 'Cerrar mi caja' : 'Abrir mi caja', 'h5');
       if (abierta) elemento('p', caja, 'Apertura ' + fechaVenta.format(new Date(abierta.apertura)) + ' · Fondo inicial ' + usd(abierta.inicial));
-      if (abierta || vigente) {
+      if (abierta) {
+        const iniciar = elemento('button', caja, 'Contar monedas y billetes', 'btn btn-primary mb-3');
+        iniciar.onclick = () => abrirConteoCaja(caja, abierta, usd, cargarCaja);
+      } else if (vigente) {
         const form = elemento('form', caja, '', 'panel mb-3');
-        const label = elemento('label', form, abierta ? 'Efectivo contado en caja (USD)' : 'Efectivo inicial (USD)', 'form-label');
+        const label = elemento('label', form, 'Efectivo inicial (USD)', 'form-label');
         const input = elemento('input', label, '', 'form-control mt-1');
         Object.assign(input, { type: 'number', min: '0', max: '999999999.99', step: '0.01', required: true });
-        const btn = elemento('button', form, abierta ? 'Confirmar cierre' : 'Abrir caja', 'btn btn-primary d-block');
+        const btn = elemento('button', form, 'Abrir caja', 'btn btn-primary d-block');
         const feedback = elemento('p', form, '', 'mt-2');
         feedback.setAttribute('role', 'status');
         form.onsubmit = async event => {
           event.preventDefault();
           const monto = Math.round(input.valueAsNumber * 100);
-          if (abierta && !window.confirm('¿Cerrar esta caja con ' + usd(monto) + ' contados?')) return;
           btn.disabled = true;
           try {
-            await resultado(abierta ? db.rpc('dan_cerrar_caja', {p_caja: abierta.id, p_contado: monto})
-              : db.rpc('dan_abrir_caja', {p_empresa: empresa, p_inicial: monto}));
+            await resultado(db.rpc('dan_abrir_caja', {p_empresa: empresa, p_inicial: monto}));
             await cargarCaja();
           } catch (error) { feedback.textContent = error.message; btn.disabled = false; }
         };
@@ -82,4 +83,115 @@ function montarCajaReportes(parent, empresa, usuario, vigente) {
   }
   form.onsubmit = event => { event.preventDefault(); void cargarReporte(); };
   return { cargarCaja, cargarReporte };
+}
+
+async function abrirConteoCaja(parent, turno, usd, recargar) {
+  const dialog = elemento('dialog', parent, '', 'conteo-caja');
+  dialog.setAttribute('aria-label', 'Conteo de monedas y billetes');
+  const form = elemento('form', dialog);
+  elemento('h2', form, 'Conteo de monedas y billetes', 'h4');
+  const grid = elemento('div', form, '', 'conteo-grid');
+  const grupos = [];
+  let esperado;
+  let ocupado = false;
+  let contado = 0;
+  for (const [titulo, prefijo, valores] of [
+    ['Monedas', 'm', [100, 50, 25, 10, 5, 1]],
+    ['Billetes', 'b', [10000, 5000, 2000, 1000, 500, 200, 100]]
+  ]) {
+    const tabla = elemento('table', grid, '', 'table align-middle');
+    const cabecera = elemento('tr', elemento('thead', tabla));
+    for (const texto of [titulo, 'Cantidad', 'Importe']) elemento('th', cabecera, texto);
+    const cuerpo = elemento('tbody', tabla);
+    const piezas = valores.map(valor => {
+      const fila = elemento('tr', cuerpo);
+      elemento('th', fila, usd(valor));
+      const input = elemento('input', elemento('td', fila), '', 'form-control');
+      Object.assign(input, {type:'number', min:'0', max:'9999999', step:'1', placeholder:'0', inputMode:'numeric'});
+      input.setAttribute('aria-label', titulo + ' de ' + usd(valor));
+      return {clave: prefijo + valor, valor, input, importe: elemento('td', fila)};
+    });
+    const pie = elemento('tr', elemento('tfoot', tabla));
+    elemento('th', pie, 'Total ' + titulo.toLowerCase()).colSpan = 2;
+    grupos.push({piezas, subtotal: elemento('td', pie)});
+  }
+  const resumen = elemento('div', form, '', 'conteo-grid');
+  const efectivo = elemento('section', resumen);
+  elemento('h3', efectivo, 'Resumen de efectivo', 'h6');
+  function linea(padre, texto) {
+    const fila = elemento('div', padre, '', 'd-flex justify-content-between gap-2');
+    elemento('span', fila, texto);
+    return elemento('strong', fila);
+  }
+  linea(efectivo, 'Fondo inicial').textContent = usd(turno.inicial);
+  const sistema = linea(efectivo, 'Efectivo esperado');
+  const fisico = linea(efectivo, 'Efectivo contado');
+  const diferencia = linea(efectivo, 'Diferencia');
+  const pagos = elemento('section', resumen);
+  const aviso = elemento('p', form, '', 'mt-2');
+  aviso.setAttribute('role', 'status');
+  const acciones = elemento('div', form, '', 'd-flex gap-2 justify-content-end');
+  const cancelar = elemento('button', acciones, 'Cancelar', 'btn btn-outline-secondary');
+  cancelar.type = 'button';
+  cancelar.onclick = () => dialog.close();
+  const guardar = elemento('button', acciones, 'Confirmar cierre', 'btn btn-primary');
+  dialog.onclose = () => dialog.remove();
+  dialog.oncancel = event => { if (ocupado) event.preventDefault(); };
+  function calcular() {
+    contado = 0;
+    for (const grupo of grupos) {
+      let suma = 0;
+      for (const p of grupo.piezas) {
+        const importe = p.valor * (p.input.valueAsNumber || 0);
+        p.importe.textContent = usd(importe);
+        suma += importe;
+      }
+      grupo.subtotal.textContent = usd(suma);
+      contado += suma;
+    }
+    fisico.textContent = usd(contado);
+    const delta = contado - esperado;
+    diferencia.textContent = esperado === undefined ? '—' : delta === 0 ? 'Caja cuadrada'
+      : (delta > 0 ? 'Sobrante ' : 'Faltante ') + usd(Math.abs(delta));
+    guardar.disabled = ocupado || esperado === undefined || !form.checkValidity();
+  }
+  async function cargarResumen() {
+    esperado = undefined;
+    sistema.textContent = '…';
+    calcular();
+    const filas = await resultado(db.rpc('dan_cobros_turno', {p_caja: turno.id}));
+    pagos.replaceChildren();
+    elemento('h3', pagos, 'Cobros del turno', 'h6');
+    esperado = Number(turno.inicial);
+    let total = 0;
+    for (const [medio, nombre] of Object.entries(pagosVenta)) {
+      const fila = filas.find(f => f.medio === medio);
+      const importe = Number(fila?.total || 0);
+      linea(pagos, nombre + ' (' + (fila?.cantidad || 0) + ')').textContent = usd(importe);
+      total += importe;
+      if (medio === 'efectivo') esperado += importe;
+    }
+    linea(pagos, 'Total cobrado').textContent = usd(total);
+    sistema.textContent = usd(esperado);
+    calcular();
+  }
+  form.oninput = calcular;
+  form.onsubmit = async event => {
+    event.preventDefault();
+    if (guardar.disabled || !window.confirm('¿Confirmar el cierre con ' + usd(contado) + ' en efectivo?')) return;
+    ocupado = true;
+    cancelar.disabled = true;
+    calcular();
+    const conteo = Object.fromEntries(grupos.flatMap(g => g.piezas.map(p => [p.clave, p.input.valueAsNumber || 0])));
+    try {
+      await resultado(db.rpc('dan_cerrar_con_conteo', {p_caja: turno.id, p_conteo: conteo, p_esperado: esperado}));
+      dialog.close();
+      await recargar();
+    } catch (error) {
+      aviso.textContent = error.message;
+      try { await cargarResumen(); } catch { aviso.textContent += ' Vuelve a abrir el conteo.'; }
+    } finally { ocupado = false; cancelar.disabled = false; calcular(); }
+  };
+  dialog.showModal();
+  try { await cargarResumen(); } catch { aviso.textContent = 'No se pudo cargar el resumen. Cancela y vuelve a abrir el conteo.'; }
 }
