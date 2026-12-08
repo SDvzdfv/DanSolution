@@ -13,6 +13,12 @@ const fechaVenta = new Intl.DateTimeFormat('es-EC', {
   dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Guayaquil'
 });
 
+function mostrarReferenciaTransferencia(parent, venta) {
+  if (venta.pago === 'transferencia' && venta.transferencia_origen) {
+    elemento('p', parent, venta.transferencia_origen + ' · Comprobante ' + venta.transferencia_comprobante, 'small mb-1');
+  }
+}
+
 function precioEnCentavos(value) {
   const match = value.trim().match(/^(\d{1,7})(?:[.,](\d{1,2}))?$/);
   if (!match) return null;
@@ -82,7 +88,7 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
       if (!sucursalAsignada) { estado.textContent = 'Sin sucursal asignada.'; return; }
       estado.textContent = 'Consultando ventas de hoy…';
       try {
-        const ventas = await consultarVentasDeHoy(() => db.from('ventas').select('id,fecha,items,pago,total_centavos')
+        const ventas = await consultarVentasDeHoy(() => db.from('ventas').select('id,fecha,items,pago,total_centavos,transferencia_origen,transferencia_comprobante')
           .eq('empresa_id', empresaId).eq('creado_por', userId).eq('sucursal_id', sucursalAsignada));
         if (actual !== version) return;
         if (!ventas.length) { estado.textContent = 'Hoy todavía no tienes ventas en esta sucursal.'; return; }
@@ -97,6 +103,7 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
           const titulo = primero?.observacion || primero?.descripcion || 'Venta';
           const extra = venta.items.length > 1 ? ' (+' + (venta.items.length - 1) + ')' : '';
           elemento('summary', detalle, fechaVenta.format(new Date(venta.fecha)) + ' · ' + titulo + extra + ' · ' + pagosVenta[venta.pago] + ' · ' + monedaVenta.format(monto / 100));
+          mostrarReferenciaTransferencia(detalle, venta);
           for (const item of venta.items) elemento('p', detalle, (item.observacion || item.descripcion) + ' · ' + item.cantidad + ' × ' + monedaVenta.format(item.precio_centavos / 100), 'small mb-1');
         }
         const medios = Object.entries(pagosVenta).filter(([clave]) => clave === 'efectivo' || clave === 'transferencia' || importes[clave]);
@@ -139,7 +146,7 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
       if (error) throw error;
       if (!caja) { feedback.textContent = 'No tienes una caja abierta en esta empresa.'; return; }
       const data = await consultarPaginasVentas(() => db.from('ventas')
-        .select('id,cliente,pago,items,total_centavos,fecha,sucursal_id').eq('empresa_id', empresaId).eq('caja_id', caja.id));
+        .select('id,cliente,pago,items,total_centavos,fecha,sucursal_id,transferencia_origen,transferencia_comprobante').eq('empresa_id', empresaId).eq('caja_id', caja.id));
       history.replaceChildren();
       for (const row of data) {
         const li = elemento('li', history, '', 'border-top border-secondary py-2');
@@ -148,6 +155,7 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
         elemento('summary', info, label + ' · ' + monedaVenta.format(row.total_centavos / 100));
         const branch = row.sucursal_id ? ' · ' + (nombres.get(row.sucursal_id) || 'Sucursal asignada') : '';
         elemento('p', info, fechaVenta.format(new Date(row.fecha)) + ' · ' + pagosVenta[row.pago] + branch, 'muted small');
+        mostrarReferenciaTransferencia(info, row);
         const items = elemento('ul', info);
         for (const item of row.items) {
           const detalle = elemento('li', items, item.descripcion + (item.observacion ? ' — ' + item.observacion : '') + ' · ' + item.cantidad + ' × ' + monedaVenta.format(item.precio_centavos / 100));
@@ -183,6 +191,27 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
     customer.maxLength = 160;
     const payment = control(basics, 'Método de pago', 'select');
     for (const [value, label] of Object.entries(pagosVenta)) payment.add(new Option(label, value));
+    const institucion = control(basics, 'Banco o cooperativa de origen', 'select');
+    institucion.add(new Option('Selecciona la institución', ''));
+    for (const nombre of ['Banco Pichincha', 'Banco Guayaquil', 'Banco del Pacífico', 'Banco del Austro', 'Produbanco', 'Cooperativa JEP', 'Cooperativa Jardín Azuayo', 'Cooperativa Policía Nacional']) {
+      institucion.add(new Option(nombre, nombre));
+    }
+    institucion.add(new Option('Otro banco o cooperativa', 'otro'));
+    const otra = control(basics, 'Nombre del banco o cooperativa', 'input');
+    otra.maxLength = 120;
+    const comprobante = control(basics, 'Número de comprobante', 'input');
+    comprobante.maxLength = 80;
+    function camposTransferencia(bloqueado = false) {
+      const transferencia = payment.value === 'transferencia';
+      for (const [campo, visible] of [[institucion, transferencia], [otra, transferencia && institucion.value === 'otro'], [comprobante, transferencia]]) {
+        campo.parentElement.hidden = !visible;
+        campo.disabled = !visible || bloqueado;
+        campo.required = visible;
+      }
+    }
+    payment.addEventListener('change', () => camposTransferencia());
+    institucion.onchange = () => camposTransferencia();
+    camposTransferencia();
     const branch = control(basics, vendedor ? 'Sucursal asignada' : 'Sucursal', 'select');
     branch.required = true;
     branch.add(new Option('Selecciona una sucursal', ''));
@@ -487,6 +516,7 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
       }
       total.textContent = monedaVenta.format(amount / 100);
       customer.disabled=payment.disabled=saving;
+      camposTransferencia(saving);
       branch.disabled=vendedor||saving;
       submit.disabled = saving || refreshing || !products.size || !lines.some(line => !filaVacia(line));
       for (const line of lines) {
@@ -615,6 +645,11 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
     form.onsubmit = async event => {
       event.preventDefault();
       if (saving || refreshing) return;
+      const origen = institucion.value === 'otro' ? otra.value.trim() : institucion.value;
+      if (payment.value === 'transferencia' && (!origen || !comprobante.value.trim())) {
+        status.textContent = 'Indica la institución de origen y el número de comprobante.';
+        return;
+      }
       const activas = lines.filter(line => !filaVacia(line));
       if (!activas.length) {
         status.textContent = 'Agrega al menos un producto para registrar la venta.';
@@ -671,15 +706,18 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
       try {
         const payload = {
           id: saleId, empresa_id: empresaId, cliente: customer.value.trim() || null,
-          sucursal_id: vendedor ? sucursalAsignada : branch.value || null, pago: payment.value, items
+          sucursal_id: vendedor ? sucursalAsignada : branch.value || null, pago: payment.value, items,
+          ...(payment.value === 'transferencia' ? {transferencia_origen: origen, transferencia_comprobante: comprobante.value.trim()} : {})
         };
         const { error } = await db.from('ventas').insert(payload);
         if (error) {
-          const previous = await db.from('ventas').select('cliente,sucursal_id,pago,items').eq('id', saleId)
+          const previous = await db.from('ventas').select('cliente,sucursal_id,pago,items,transferencia_origen,transferencia_comprobante').eq('id', saleId)
             .eq('empresa_id', empresaId).eq('creado_por', userId).maybeSingle();
           if (previous.error || !previous.data) throw new Error(error.message);
           const saved = previous.data;
           const same = saved.cliente === payload.cliente && saved.sucursal_id === payload.sucursal_id
+            && saved.transferencia_origen === (payload.transferencia_origen ?? null)
+            && saved.transferencia_comprobante === (payload.transferencia_comprobante ?? null)
             && saved.pago === payload.pago && saved.items.length === items.length
             && items.every((item, index) => Object.entries(item).every(([key, value]) => key === 'imeis' ? Array.isArray(saved.items[index][key]) && saved.items[index][key].length === value.length && value.every((p,j)=>claveImei(p)===claveImei(saved.items[index][key][j])) : saved.items[index][key] === value));
           if (!same) {
