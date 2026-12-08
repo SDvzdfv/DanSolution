@@ -110,6 +110,7 @@ async function abrirGestion(user) {
     title.textContent = titles[panel];
     abrirMenu(false);
     actualizarVista();
+    if (panel === 'ventas') title.textContent = detail.querySelector('[data-vista="ventas"]')?.dataset.titulo || titles[panel];
     if (focus) {
       const heading=panel==='ventas'?detail.querySelector('[data-vista="ventas"] .venta-encabezado h2'):title;
       window.scrollTo({top:0,behavior:'instant'});
