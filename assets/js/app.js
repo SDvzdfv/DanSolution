@@ -1,12 +1,30 @@
 const $ = s => document.querySelector(s);
 const db = window.danDB;
+let avisoTimer;
 const msg = (text, type = 'info') => {
   const el = $('#message');
-  if (el) {
+  if (!el) return;
+  clearTimeout(avisoTimer);
+  el.replaceChildren();
+  el.className = `alert alert-${type}`;
+  el.setAttribute('role', type === 'danger' ? 'alert' : 'status');
+  if (document.body.dataset.page === 'dashboard') {
+    document.body.append(el);
+    el.style.cssText = 'position:fixed;bottom:max(16px,env(safe-area-inset-bottom));right:16px;left:auto;top:auto;width:min(420px,calc(100vw - 32px));max-width:calc(100vw - 32px);z-index:11000;display:flex;align-items:center;gap:12px;box-shadow:0 6px 24px #0003;margin:0;';
+    const contenido = document.createElement('span');
+    contenido.style.flex = '1';
+    contenido.textContent = text;
+    const cerrar = document.createElement('button');
+    cerrar.type = 'button';
+    cerrar.className = 'btn-close';
+    cerrar.setAttribute('aria-label','Cerrar notificación');
+    cerrar.onclick = () => { clearTimeout(avisoTimer); el.hidden = true; el.style.display = 'none'; };
+    el.append(contenido,cerrar);
+    avisoTimer = setTimeout(cerrar.onclick, type === 'danger' ? 10000 : 5500);
+  } else {
     el.textContent = text;
-    el.className = `alert alert-${type}`;
-    el.hidden = false;
   }
+  el.hidden = false;
 };
 async function init() {
   if (!window.danReady) {
