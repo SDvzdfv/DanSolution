@@ -87,7 +87,7 @@ async function abrirGestion(user) {
   }
 
   function seleccionarPanel(next, focus = true) {
-    if (['usuarios', 'altaUsuario', 'sucursales', 'altaSucursal', 'altaProducto', 'categorias', 'administradas'].includes(next) && !isSuper && memberships.get(selector.value)?.rol !== 'administrador') return;
+    if (['usuarios', 'altaUsuario', 'sucursales', 'altaSucursal', 'altaProducto', 'categorias'].includes(next) && !isSuper && memberships.get(selector.value)?.rol !== 'administrador') return;
     if (['licencias', 'actividad', 'editor', 'asignarSucursales', 'empresas', 'altaEmpresaPanel'].includes(next) && !isSuper) return;
     if (next === 'caja' && !isSuper && memberships.get(selector.value)?.rol !== 'administrador') next = 'miCaja';
     if (next === 'licenciaEmpresa' && memberships.get(selector.value)?.rol !== 'administrador') return;
@@ -261,8 +261,7 @@ async function abrirGestion(user) {
     sidebar.querySelector('[data-panel="inventario"]').hidden = false;
     $('#menuSucursales').hidden = !gestionaCuentas;
     sidebar.querySelector('[data-panel="asignarSucursales"]').hidden = !isSuper;
-    sidebar.querySelector('[data-panel="administradas"]').hidden = !gestionaCuentas;
-    if (!gestionaCuentas && ['usuarios', 'altaUsuario', 'sucursales', 'altaSucursal', 'asignarSucursales', 'altaProducto', 'categorias', 'administradas'].includes(panel)) seleccionarPanel('inicio', false);
+    if (!gestionaCuentas && ['usuarios', 'altaUsuario', 'sucursales', 'altaSucursal', 'asignarSucursales', 'altaProducto', 'categorias'].includes(panel)) seleccionarPanel('inicio', false);
     if (!gestionaCuentas && panel === 'caja') seleccionarPanel('miCaja', false);
     const receipt = $('#altaResultado');
     if (receipt.dataset.empresa !== empresa?.id) {
@@ -289,11 +288,10 @@ async function abrirGestion(user) {
     const manager = isSuper || role === 'administrador';
     if (!isSuper) $('#roleLabel').textContent = role === 'administrador' ? 'Administrador de empresa' : 'Vendedor';
     status.textContent = 'Cargando empresa…';
-    const [vigente, license, sucursales, administradas, miembros, activos, directorio] = await Promise.all([
+    const [vigente, license, sucursales, miembros, activos, directorio] = await Promise.all([
       resultado(db.rpc('licencia_vigente', { p_empresa_id: id })),
       manager ? resultado(db.from('licencias').select('*').eq('empresa_id', id).maybeSingle()) : null,
       listado(db.from('sucursales').select('id,nombre,estado', { count: 'exact' }).eq('empresa_id', id).order('nombre')),
-      manager ? listado(db.from('empresas_administradas').select('id,nombre,ruc,estado', { count: 'exact' }).eq('empresa_titular_id', id).order('nombre')) : { rows: [], count: 0 },
       manager ? resultado(db.from('usuarios_empresas').select('id,usuario_id,rol,estado,sucursal_id').eq('empresa_id', id).order('fecha_creacion')) : [],
       manager ? listado(db.from('usuarios_empresas').select('id', { count: 'exact', head: true })
         .eq('empresa_id', id).eq('estado', 'activo')) : { count: null },
@@ -326,7 +324,7 @@ async function abrirGestion(user) {
       }
       if (empresa.tipo === 'demo' || license) {
         mostrarCupos(usage, empresa.tipo === 'demo' ? null : license, {
-          branches: sucursales.count, users: activos.count, companies: administradas.count
+          branches: sucursales.count, users: activos.count
         });
       }
     } else {
@@ -347,22 +345,11 @@ async function abrirGestion(user) {
       elemento('summary', details, 'Editar empresa');
       formulario(details, 'Datos de la empresa', datosEmpresa, empresa,
         payload => guardar(db.from('empresas').update(payload).eq('id', id), true));
-      const negocios = elemento('button', detail, vigente ? 'Agregar negocio del cliente' : 'Ver negocios del cliente', 'btn btn-primary btn-sm mb-3 me-2');
-      negocios.type = 'button';
-      negocios.dataset.vista = 'empresas';
-      negocios.onclick = () => {
-        seleccionarPanel('administradas');
-        const alta = $('#altaNegocioCliente');
-        if (alta) {
-          alta.open = true;
-          alta.querySelector('input')?.focus();
-        }
-      };
       const remove = elemento('button', detail, 'Eliminar empresa', 'btn btn-outline-danger btn-sm mb-3');
       remove.type = 'button';
       remove.dataset.vista = 'empresas';
       remove.onclick = async () => {
-        if (!window.confirm('¿Eliminar la empresa «' + empresa.nombre + '»? Se eliminarán su licencia, sus negocios y las asignaciones de sus cuentas. Las cuentas de acceso se conservarán. Esta acción es permanente.')) return;
+        if (!window.confirm('¿Eliminar la empresa «' + empresa.nombre + '»? Se eliminarán su licencia y los datos asociados, incluidas las asignaciones de sus cuentas. Las cuentas de acceso se conservarán. Esta acción es permanente.')) return;
         remove.disabled = true;
         try {
           await resultado(db.rpc('dan_eliminar_empresa', { p_id: id, p_nombre: empresa.nombre }));
@@ -386,7 +373,6 @@ async function abrirGestion(user) {
           campo('fecha_vencimiento', 'Fecha de vencimiento', { type: 'date' }),
           campo('limite_usuarios', 'Cuentas activas', { type: 'number', initial: 5 }),
           campo('limite_sucursales', 'Sucursales', { type: 'number', initial: 1 }),
-          campo('limite_empresas', 'Negocios del cliente', { type: 'number', initial: 1 }),
           campo('estado', 'Estado', { options: { activa: 'Activa', suspendida: 'Deshabilitada' }, initial: 'activa' })
         ], license || {}, payload => guardar(license
           ? db.from('licencias').update(payload).eq('empresa_id', id)
@@ -436,15 +422,6 @@ async function abrirGestion(user) {
         edit: write && ((row, payload) => guardar(db.from('sucursales').update(payload).eq('id', row.id).eq('empresa_id', id)))
       });
     }
-    if (manager) seccion(detail, 'Negocios del cliente', administradas.rows, datosEmpresa, {
-      view: 'administradas',
-      searchPlaceholder: 'Nombre o RUC',
-      filters: filtrosDe(id, 'administradas'),
-      addLabel: 'Agregar negocio',
-      addFormId: 'altaNegocioCliente',
-      add: write && (payload => guardar(db.from('empresas_administradas').insert({ ...payload, empresa_titular_id: id }))),
-      edit: write && ((row, payload) => guardar(db.from('empresas_administradas').update(payload).eq('id', row.id).eq('empresa_titular_id', id)))
-    });
     if (!manager) {
       const note = elemento('p', detail, 'Se requiere el rol de administrador de esta empresa para gestionar cuentas.', 'muted');
       note.dataset.vista = 'usuarios';
