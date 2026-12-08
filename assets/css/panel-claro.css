@@ -66,3 +66,26 @@ body:has([data-panel="caja"][aria-current="page"]) #gestion > :is(#busquedaEmpre
   .conteo-caja p[role="status"] { margin: .25rem 0 !important; }
   .conteo-caja p[role="status"]:empty { display: none; }
 }
+
+
+/* Ajuste vertical proporcional al espacio real del navegador. */
+@media (min-width: 651px) {
+  .conteo-caja {
+    --conteo-unidad: clamp(10px, 2.15dvh, 14px);
+    width: min(54rem, 96vw);
+    max-height: 98dvh;
+    box-sizing: border-box;
+    padding: calc(var(--conteo-unidad) * .65);
+    font-size: var(--conteo-unidad);
+    line-height: 1.15;
+  }
+  .conteo-caja h2 { font-size: 1.35em; margin: 0 0 .35em; }
+  .conteo-caja h3 { font-size: 1em; margin: 0 0 .2em; }
+  .conteo-caja .conteo-grid { gap: .65em; }
+  .conteo-caja .table { font-size: inherit; line-height: inherit; margin-bottom: .3em; }
+  .conteo-caja .table > :not(caption) > * > * { padding: .1em .4em; }
+  .conteo-caja .form-control { font-size: inherit; line-height: 1.15; padding: .12em .4em; min-height: 0; height: 1.7em; }
+  .conteo-caja .btn { font-size: inherit; line-height: 1.2; padding: .3em .7em; }
+  .conteo-caja form > .d-flex:last-child { margin-top: .45em; }
+  .conteo-caja p[role="status"] { margin: .2em 0 !important; }
+}
