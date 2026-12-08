@@ -54,11 +54,14 @@ async function abrirGestion(user) {
 
   function abrirMenu(open, restoreFocus = false) {
     sidebar.classList.toggle('is-open', open);
+    const movil = open && narrowScreen.matches;
+    document.body.classList.toggle('dan-menu-abierto',movil);
     menu.setAttribute('aria-expanded', String(open));
-    backdrop.hidden = !open;
+    menu.setAttribute('aria-label',open?'Cerrar menú':'Abrir menú');
+    backdrop.hidden = !movil;
     if (open) {
       const selected = sidebar.querySelector('[aria-current="page"]:not([hidden])');
-      selected?.focus();
+      (selected && selected.getClientRects().length ? selected : $('#cerrarMenuMovil'))?.focus({preventScroll:true});
     } else if (restoreFocus && narrowScreen.matches) {
       menu.focus();
     }
@@ -114,6 +117,14 @@ async function abrirGestion(user) {
   for (const button of navButtons) button.onclick = () => seleccionarPanel(button.dataset.panel);
   menu.onclick = () => abrirMenu(menu.getAttribute('aria-expanded') === 'false');
   backdrop.onclick = () => abrirMenu(false, true);
+  $('#cerrarMenuMovil').onclick = () => abrirMenu(false,true);
+  sidebar.addEventListener('keydown',event=>{
+    if(event.key!=='Tab'||!narrowScreen.matches||!sidebar.classList.contains('is-open'))return;
+    const visibles=[...sidebar.querySelectorAll('button,summary')].filter(e=>!e.disabled&&e.getClientRects().length);
+    if(!visibles.length)return;
+    if(event.shiftKey&&document.activeElement===visibles[0]){event.preventDefault();visibles.at(-1).focus();}
+    else if(!event.shiftKey&&document.activeElement===visibles.at(-1)){event.preventDefault();visibles[0].focus();}
+  });
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && menu.getAttribute('aria-expanded') === 'true') abrirMenu(false, true);
   });
