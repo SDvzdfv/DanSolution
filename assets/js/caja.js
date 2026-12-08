@@ -192,6 +192,33 @@ async function abrirConteoCaja(parent, turno, usd, recargar) {
       try { await cargarResumen(); } catch { aviso.textContent += ' Vuelve a abrir el conteo.'; }
     } finally { ocupado = false; cancelar.disabled = false; calcular(); }
   };
+  // Medir el contenido real y ajustar su escala sin alterar la distribución.
+  const ajustarVista = () => {
+    if (!dialog.open) return;
+    form.style.zoom = '1';
+    if (window.innerWidth <= 650) return;
+    const estilo = getComputedStyle(dialog);
+    const espacio = Math.min(window.innerHeight, window.visualViewport?.height || window.innerHeight) * .96
+      - parseFloat(estilo.paddingTop) - parseFloat(estilo.paddingBottom)
+      - parseFloat(estilo.borderTopWidth) - parseFloat(estilo.borderBottomWidth) - 4;
+    const altura = form.getBoundingClientRect().height;
+    if (altura > espacio && espacio > 0) form.style.zoom = String(espacio / altura);
+  };
+  const observador = new ResizeObserver(() => ajustarVista());
+  const cambios = new MutationObserver(() => ajustarVista());
+  const cerrarAnterior = dialog.onclose;
+  dialog.onclose = () => {
+    observador.disconnect();
+    cambios.disconnect();
+    window.removeEventListener('resize', ajustarVista);
+    window.visualViewport?.removeEventListener('resize', ajustarVista);
+    cerrarAnterior();
+  };
   dialog.showModal();
+  observador.observe(dialog);
+  cambios.observe(form, {childList:true, subtree:true, characterData:true});
+  window.addEventListener('resize', ajustarVista);
+  window.visualViewport?.addEventListener('resize', ajustarVista);
+  ajustarVista();
   try { await cargarResumen(); } catch { aviso.textContent = 'No se pudo cargar el resumen. Cancela y vuelve a abrir el conteo.'; }
 }
