@@ -257,6 +257,7 @@ async function abrirGestion(user) {
     sidebar.querySelector('[data-panel="asignarSucursales"]').hidden = !isSuper;
     sidebar.querySelector('[data-panel="administradas"]').hidden = !gestionaCuentas;
     if (!gestionaCuentas && ['usuarios', 'sucursales', 'altaSucursal', 'asignarSucursales', 'altaProducto', 'administradas'].includes(panel)) seleccionarPanel('inicio', false);
+    if (!gestionaCuentas && panel === 'caja') seleccionarPanel('miCaja', false);
     const receipt = $('#altaResultado');
     if (receipt.dataset.empresa !== empresa?.id) {
       receipt.replaceChildren();
