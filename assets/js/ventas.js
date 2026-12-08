@@ -20,6 +20,24 @@ function precioEnCentavos(value) {
   return cents > 0 && cents <= 999999999 ? cents : null;
 }
 
+async function consultarVentasDeHoy(crearConsulta) {
+  const dia = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Guayaquil' }).format(new Date());
+  const desde = new Date(dia + 'T00:00:00-05:00');
+  const hasta = new Date(desde.getTime() + 86400000);
+  const ventas = [];
+  let ultima;
+  do {
+    let consulta = crearConsulta().gte('fecha', desde.toISOString()).lt('fecha', hasta.toISOString())
+      .order('fecha', {ascending:false}).order('id', {ascending:false}).limit(100);
+    if (ultima) consulta = consulta.or('fecha.lt.' + ultima.fecha + ',and(fecha.eq.' + ultima.fecha + ',id.lt.' + ultima.id + ')');
+    const {data, error} = await consulta;
+    if (error) throw error;
+    ventas.push(...data);
+    ultima = data.length === 100 ? data[data.length - 1] : null;
+  } while (ultima);
+  return ventas;
+}
+
 function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, sucursalAsignada) {
   const section = elemento('section', parent, '', 'border-top border-secondary pt-3 mb-4');
   section.dataset.vista = 'ventas';
@@ -57,24 +75,10 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
       lista.replaceChildren();
       if (!sucursalAsignada) { estado.textContent = 'Sin sucursal asignada.'; return; }
       estado.textContent = 'Consultando ventas de hoy…';
-      const dia = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Guayaquil' }).format(new Date());
-      const desde = new Date(dia + 'T00:00:00-05:00');
-      const hasta = new Date(desde.getTime() + 86400000);
-      const ventas = [];
       try {
-        let ultima;
-        do {
-          let consulta = db.from('ventas').select('id,fecha,items,pago,total_centavos')
-            .eq('empresa_id', empresaId).eq('creado_por', userId).eq('sucursal_id', sucursalAsignada)
-            .gte('fecha', desde.toISOString()).lt('fecha', hasta.toISOString())
-            .order('fecha', {ascending:false}).order('id', {ascending:false}).limit(100);
-          if (ultima) consulta = consulta.or('fecha.lt.' + ultima.fecha + ',and(fecha.eq.' + ultima.fecha + ',id.lt.' + ultima.id + ')');
-          const {data, error} = await consulta;
-          if (actual !== version) return;
-          if (error) throw error;
-          ventas.push(...data);
-          ultima = data.length === 100 ? data[data.length - 1] : null;
-        } while (ultima);
+        const ventas = await consultarVentasDeHoy(() => db.from('ventas').select('id,fecha,items,pago,total_centavos')
+          .eq('empresa_id', empresaId).eq('creado_por', userId).eq('sucursal_id', sucursalAsignada));
+        if (actual !== version) return;
         if (!ventas.length) { estado.textContent = 'Hoy todavía no tienes ventas en esta sucursal.'; return; }
         const importes = {};
         let total = 0;
@@ -104,14 +108,13 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
   const historial = elemento('section', parent);
   historial.dataset.vista = 'historialVentas';
   const header = elemento('div', historial, '', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mt-4 mb-2');
-  elemento('h2', header, 'Historial de ventas', 'h5 mb-0');
+  elemento('h2', header, 'Historial de ventas de hoy', 'h5 mb-0');
   const refresh = elemento('button', header, 'Actualizar', 'btn btn-outline-light btn-sm');
   refresh.type = 'button';
   const feedback = elemento('p', historial, '', 'muted small');
   feedback.setAttribute('role', 'status');
   const history = elemento('ul', historial, '', 'list-unstyled');
   let pending = false;
-  let loaded = false;
   let reloadAfterSave = false;
   refresh.onclick = () => cargar();
 
@@ -124,11 +127,9 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
     refresh.disabled = true;
     feedback.textContent = 'Consultando ventas…';
     try {
-      const { data, error } = await db.from('ventas')
-        .select('id,cliente,pago,items,total_centavos,fecha,sucursal_id')
-        .eq('empresa_id', empresaId).order('fecha', { ascending: false })
-        .order('id', { ascending: false }).limit(50);
-      if (error) throw new Error(error.message);
+      history.replaceChildren();
+      const data = await consultarVentasDeHoy(() => db.from('ventas')
+        .select('id,cliente,pago,items,total_centavos,fecha,sucursal_id').eq('empresa_id', empresaId));
       history.replaceChildren();
       for (const row of data) {
         const li = elemento('li', history, '', 'border-top border-secondary py-2');
@@ -143,8 +144,7 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
           for (const par of item.imeis || []) elemento('div', detalle, 'IMEI 1: ' + par.imei1 + ' · IMEI 2: ' + par.imei2, 'small text-break');
         }
       }
-      feedback.textContent = data.length ? 'Últimas ' + data.length + ' ventas disponibles.' : 'Todavía no hay ventas registradas.';
-      loaded = true;
+      feedback.textContent = data.length ? data.length + (data.length === 1 ? ' venta de hoy.' : ' ventas de hoy.') : 'Hoy todavía no hay ventas registradas.';
     } catch {
       feedback.textContent = 'No se pudo cargar el historial. Pulsa Actualizar para reintentar.';
     } finally {
@@ -704,5 +704,5 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
     return elemento(tag, label, '', tag === 'select' ? 'form-select mt-1' : 'form-control mt-1');
   }
 
-  return { actualizarCatalogo, cargarHistorial() { if (!loaded) void cargar(); } };
+  return { actualizarCatalogo, cargarHistorial() { void cargar(); } };
 }
