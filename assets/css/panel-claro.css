@@ -53,39 +53,31 @@ body:has([data-panel="caja"][aria-current="page"]) #gestion > :is(#busquedaEmpre
 }
 
 
-/* Cierre de caja: conservar las dos columnas y reducir altura en escritorio. */
-@media (min-width: 651px) {
-  .conteo-caja { max-height: 98dvh; padding: 10px 14px; font-size: .875rem; line-height: 1.25; }
-  .conteo-caja h2 { font-size: 1.15rem; margin-bottom: .35rem; }
-  .conteo-caja h3 { font-size: .875rem; margin-bottom: .25rem; }
-  .conteo-caja .conteo-grid { gap: .6rem; }
-  .conteo-caja .table { margin-bottom: .35rem; }
-  .conteo-caja .table > :not(caption) > * > * { padding: .12rem .4rem; }
-  .conteo-caja .form-control { font-size: .875rem; line-height: 1.2; padding: .12rem .4rem; min-height: 0; }
-  .conteo-caja .btn { font-size: .875rem; padding: .25rem .65rem; }
-  .conteo-caja p[role="status"] { margin: .25rem 0 !important; }
-  .conteo-caja p[role="status"]:empty { display: none; }
-}
 
-
-/* Ajuste vertical proporcional al espacio real del navegador. */
-@media (min-width: 651px) {
-  .conteo-caja {
-    --conteo-unidad: clamp(10px, 2.15dvh, 14px);
-    width: min(54rem, 96vw);
-    max-height: 98dvh;
-    box-sizing: border-box;
-    padding: calc(var(--conteo-unidad) * .65);
-    font-size: var(--conteo-unidad);
-    line-height: 1.15;
-  }
-  .conteo-caja h2 { font-size: 1.35em; margin: 0 0 .35em; }
-  .conteo-caja h3 { font-size: 1em; margin: 0 0 .2em; }
-  .conteo-caja .conteo-grid { gap: .65em; }
-  .conteo-caja .table { font-size: inherit; line-height: inherit; margin-bottom: .3em; }
-  .conteo-caja .table > :not(caption) > * > * { padding: .1em .4em; }
-  .conteo-caja .form-control { font-size: inherit; line-height: 1.15; padding: .12em .4em; min-height: 0; height: 1.7em; }
-  .conteo-caja .btn { font-size: inherit; line-height: 1.2; padding: .3em .7em; }
-  .conteo-caja form > .d-flex:last-child { margin-top: .45em; }
-  .conteo-caja p[role="status"] { margin: .2em 0 !important; }
+/* Arqueo: dos columnas siempre; el formulario se escala dentro del marco. */
+.conteo-caja {
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100vw - 12px);
+  max-height: calc(100dvh - 12px);
+  padding: 6px 10px;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 1.15;
 }
+body:has(.conteo-caja[open]) { overflow: hidden; }
+.conteo-caja .conteo-marco { position: relative; }
+.conteo-caja .conteo-marco > form {
+  position: absolute; top: 0; left: 0; margin: 0;
+  transform-origin: top left;
+}
+.conteo-caja .conteo-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+.conteo-caja h2 { font-size: 16px; margin: 0 0 4px; }
+.conteo-caja h3 { font-size: 12px; margin: 0 0 3px; }
+.conteo-caja .table { font-size: inherit; line-height: inherit; margin: 0 0 4px; }
+.conteo-caja .table > :not(caption) > * > * { padding: 2px 5px; }
+.conteo-caja .form-control { font-size: 12px; line-height: 1.15; padding: 1px 4px; min-height: 0; height: 21px; }
+.conteo-caja .btn { font-size: 12px; line-height: 1.2; padding: 3px 9px; }
+.conteo-caja form > .d-flex:last-child { margin-top: 5px; }
+.conteo-caja p[role="status"] { margin: 3px 0 !important; }
+.conteo-caja p[role="status"]:empty { display: none; }
