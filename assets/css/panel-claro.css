@@ -99,3 +99,60 @@ body:has(.conteo-caja[open]) { overflow: hidden; }
 
 /* Expandir verticalmente el resumen sin modificar sus columnas. */
 .conteo-caja .conteo-grid > section > .d-flex { padding-block: calc(var(--conteo-aire, 0px) * .2); }
+
+/* Marca integrada en la esquina superior del menú, con la misma expansión. */
+body[data-page="dashboard"] .dan-sidebar {
+  inset-block-start: 0;
+  padding-block-start: 0;
+}
+.dan-sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: .625rem;
+  height: var(--dan-topbar);
+  margin-bottom: .5rem;
+  border-bottom: 1px solid #284966;
+  overflow: hidden;
+  white-space: nowrap;
+  padding-inline: .375rem;
+  color: #f5f8fc;
+}
+.dan-brand-mark {
+  display: grid;
+  place-items: center;
+  flex: 0 0 2.25rem;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 8px;
+  background: #244b70;
+  color: #f5f8fc;
+  font-size: .85rem;
+  font-weight: 750;
+  letter-spacing: -.04em;
+}
+.dan-brand-name {
+  flex: 0 0 auto;
+  opacity: 0;
+  transform: translateX(-4px);
+  transition: opacity .18s ease, transform .18s ease;
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: -.035em;
+}
+.dan-sidebar:focus-within .dan-brand-name,
+.dan-sidebar.is-open .dan-brand-name {
+  opacity: 1;
+  transform: translateX(0);
+}
+@media (min-width: 768px) {
+  body[data-page="dashboard"]:has(.dan-sidebar:not([hidden])) .dan-topbar .brand { display: none; }
+}
+@media (min-width: 768px) and (hover: hover) {
+  .dan-sidebar:hover .dan-brand-name {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dan-brand-name { transition: none; }
+}
