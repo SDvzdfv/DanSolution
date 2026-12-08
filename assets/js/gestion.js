@@ -653,7 +653,7 @@ async function abrirGestion(user) {
       const supervisor = elemento('details', detail, '', 'panel mt-3');
       supervisor.dataset.vista = 'usuarios';
       elemento('summary', supervisor, 'Asignar sucursales para supervisar cajas', 'fw-semibold');
-      elemento('p', supervisor, 'El administrador solo podrá consultar los turnos de sus sucursales asignadas. La sucursal principal de su cuenta también está incluida.', 'muted small');
+      elemento('p', supervisor, 'Las sucursales creadas por un administrador se le asignan automáticamente. Usa este formulario solo para agregar o quitar permisos adicionales. La sucursal principal de su cuenta también está incluida.', 'muted small');
       const administradores = miembros.filter(m=>m.rol==='administrador' && m.estado==='activo');
       const form = elemento('form', supervisor);
       const cuenta = elemento('select', elemento('label',form,'Administrador','form-label d-block'),'', 'form-select');
