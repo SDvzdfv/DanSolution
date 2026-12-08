@@ -39,18 +39,12 @@ function montarInventario(parent, empresaId, puedeEditar, sucursales, manager) {
 }
 
 function inventarioLocal(section, empresaId, sucursalId, nombreSucursal, puedeEditar) {
-  const nav = elemento('div', section, '', 'd-flex gap-2 mb-3');
   const catalogo = elemento('div', section);
   const alta = elemento('div', section);
   alta.hidden = true;
   function cambiarAlta(abierto) {
     catalogo.hidden = abierto;
     alta.hidden = !abierto;
-    for (const b of nav.children) {
-      const actual = (b.dataset.vistaProducto === 'alta') === abierto;
-      b.className = actual ? 'btn btn-primary' : 'btn btn-outline-primary';
-      b.setAttribute('aria-pressed', String(actual));
-    }
   }
   let categorias = [];
   function llenarCategorias(select, valor) {
@@ -76,17 +70,11 @@ function inventarioLocal(section, empresaId, sucursalId, nombreSucursal, puedeEd
       nueva.open = false;
       msg(respuesta.error ? 'La categoría ya existe.' : 'Categoría agregada.', 'success');
     });
-    for (const [vista, texto] of [['catalogo','Existencias'],['alta','Agregar producto']]) {
-      const boton = elemento('button', nav, texto);
-      boton.type = 'button';
-      boton.dataset.vistaProducto = vista;
-      boton.onclick = () => cambiarAlta(vista === 'alta');
-    }
     editor(alta);
     cambiarAlta(false);
-  } else nav.hidden = true;
+  } else elemento('p', alta, 'No se pueden agregar productos a esta sucursal en este momento.', 'muted');
   const header = elemento('div', catalogo, '', 'd-flex flex-wrap justify-content-between gap-2 align-items-center mb-3');
-  elemento('h2', header, 'Productos', 'h5 mb-0');
+  elemento('h2', header, 'Stock de productos', 'h5 mb-0');
   const refresh = elemento('button', header, 'Actualizar inventario', 'btn btn-outline-light btn-sm');
   refresh.type = 'button';
   refresh.onclick = cargar;
@@ -214,7 +202,6 @@ function inventarioLocal(section, empresaId, sucursalId, nombreSucursal, puedeEd
         borradores.length = 0;
         paresInputs = [];
         actualizarImeis();
-        cambiarAlta(false);
       }
       container.open = false;
       msg(row ? 'Producto actualizado.' : 'Producto agregado al inventario.', 'success');
@@ -257,5 +244,5 @@ function inventarioLocal(section, empresaId, sucursalId, nombreSucursal, puedeEd
     actualizarImeis();
   }
 
-  return (abrirAlta) => { cambiarAlta(Boolean(abrirAlta) && puedeEditar); return cargar(); };
+  return (abrirAlta) => { cambiarAlta(Boolean(abrirAlta)); return cargar(); };
 }
