@@ -17,6 +17,7 @@ function montarCajaReportes(parent, empresa, usuario, vigente, isSuper = false, 
     return t;
   }
   async function verMiCierre(id, mostrarPdf = false) {
+    if (!puedeSupervisar) return;
     try {
       const t = await datosCierre(id);
       await abrirConteoCaja(document.body,t,usd,null,{soloLectura:true,mostrarPdf});
@@ -39,8 +40,10 @@ function montarCajaReportes(parent, empresa, usuario, vigente, isSuper = false, 
     const actual = ++version;
     caja.textContent = 'Consultando caja…';
     try {
-      const turnos = await resultado(db.from('cajas').select('id,apertura,cierre,inicial,contado,esperado')
-        .eq('empresa_id', empresa).eq('responsable', usuario).order('apertura', { ascending: false }).limit(10));
+      let consultaCaja = db.from('cajas').select('id,apertura,cierre,inicial,contado,esperado')
+        .eq('empresa_id', empresa).eq('responsable', usuario);
+      if (!puedeSupervisar) consultaCaja = consultaCaja.is('cierre',null);
+      const turnos = await resultado(consultaCaja.order('apertura', { ascending: false }).limit(10));
       if (actual !== version) return;
       caja.replaceChildren();
       const abierta = turnos.find(t => !t.cierre);
@@ -48,7 +51,7 @@ function montarCajaReportes(parent, empresa, usuario, vigente, isSuper = false, 
       if (abierta) elemento('p', caja, 'Apertura ' + fechaVenta.format(new Date(abierta.apertura)) + ' · Fondo inicial ' + usd(abierta.inicial));
       if (abierta) {
         const iniciar = elemento('button', caja, 'Contar monedas y billetes', 'btn btn-primary mb-3');
-        iniciar.onclick = () => abrirConteoCaja(caja, abierta, usd, cargarCaja, {alCerrar: id => verMiCierre(id,true)});
+        iniciar.onclick = () => abrirConteoCaja(caja, abierta, usd, cargarCaja, {alCerrar: comprobante => abrirConteoCaja(document.body,{...comprobante,nombreEmpresa,nombreResponsable:correoUsuario || usuario},usd,null,{soloLectura:true,mostrarPdf:true})});
       } else if (vigente) {
         const form = elemento('form', caja, '', 'panel mb-3');
         const label = elemento('label', form, 'Efectivo inicial (USD)', 'form-label');
@@ -67,6 +70,7 @@ function montarCajaReportes(parent, empresa, usuario, vigente, isSuper = false, 
           } catch (error) { feedback.textContent = error.message; btn.disabled = false; }
         };
       } else elemento('p', caja, 'Apertura de caja no disponible para esta empresa.');
+      if (!puedeSupervisar) return;
       elemento('h3', caja, 'Mis cierres recientes', 'h6');
       const cerradas = turnos.filter(t => t.cierre);
       if (!cerradas.length) elemento('p', caja, 'Todavía no hay cierres.');
@@ -335,8 +339,9 @@ async function abrirConteoCaja(parent, turno, usd, recargar, opciones = {}) {
     cancelar.disabled = true;
     calcular();
     const conteo = Object.fromEntries(grupos.flatMap(g => g.piezas.map(p => [p.clave, p.input.valueAsNumber || 0])));
+    let comprobante;
     try {
-      await resultado(db.rpc('dan_cerrar_con_conteo', {p_caja: turno.id, p_conteo: conteo, p_esperado: esperado}));
+      comprobante = await resultado(db.rpc('dan_cerrar_caja_comprobante', {p_caja: turno.id, p_conteo: conteo, p_esperado: esperado}));
     } catch (error) {
       aviso.textContent = error.message;
       try { await cargarResumen(); } catch { aviso.textContent += ' Vuelve a abrir el conteo.'; }
@@ -345,8 +350,11 @@ async function abrirConteoCaja(parent, turno, usd, recargar, opciones = {}) {
     }
     dialog.close();
     msg('Caja cerrada correctamente.','success');
-    try { await recargar(); } catch { msg('Caja cerrada. Actualiza la vista para consultar el historial.','warning'); }
-    if (opciones.alCerrar) await opciones.alCerrar(turno.id);
+    try { await recargar(); } catch { msg('Caja cerrada. Actualiza la vista de caja.','warning'); }
+    if (opciones.alCerrar) {
+      try { await opciones.alCerrar(comprobante); }
+      catch { msg('Caja cerrada. Solicita el comprobante al administrador si no aparece.','warning'); }
+    }
   };
   // Reservar el tamaño visual exacto del formulario escalado, no su tamaño original.
   const ajustarVista = () => {
