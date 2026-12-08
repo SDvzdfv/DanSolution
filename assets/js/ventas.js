@@ -129,21 +129,38 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
     let saving = false;
     let saleId = crypto.randomUUID();
 
-    const normalizar = texto => texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+    const normalizar = texto => String(texto ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+
+    function coincidenciasProducto(catalogo, texto) {
+      const consulta = normalizar(texto);
+      if (!consulta) return [];
+      const palabras = consulta.split(/\s+/);
+      const puntuacion = item => {
+        const codigo = normalizar(item.codigo);
+        const nombre = normalizar(item.nombre);
+        if (codigo && codigo === consulta) return 0;
+        if (codigo && codigo.startsWith(consulta)) return 1;
+        if (nombre === consulta) return 2;
+        if (palabras.every(p => nombre.includes(p) || codigo.includes(p))) return 3;
+        return 4;
+      };
+      return [...catalogo].map(item => ({item, orden:puntuacion(item)}))
+        .filter(x => x.orden < 4).sort((a,b) => a.orden-b.orden).map(x=>x.item);
+    }
 
     function buscarProducto(line) {
       const { product, resultados } = line;
       resultados.replaceChildren();
       const consulta = normalizar(product.value);
       if (!consulta || line.productoId) return;
-      const palabras = consulta.split(/\s+/);
-      const encontrados = [...products.values()].filter(item =>
-        palabras.every(palabra => normalizar(item.nombre).includes(palabra)));
+      const encontrados = coincidenciasProducto(products.values(), consulta);
+      const exactos = encontrados.filter(item => item.codigo && normalizar(item.codigo) === consulta);
       if (!encontrados.length) elemento('small', resultados, 'Sin coincidencias.');
       for (const item of encontrados.slice(0, 8)) {
         const opcion = elemento('button', resultados, item.nombre + (item.codigo ? ' · ' + item.codigo : '')
           + ' · ' + monedaVenta.format(item.precio_centavos / 100) + ' · Stock ' + item.existencias, 'venta-coincidencia');
         opcion.type = 'button';
+        if (exactos.length === 1 && exactos[0].id === item.id) opcion.dataset.codigoExacto = 'true';
         opcion.onclick = () => {
           line.productoId = item.id;
           line.imeis = [];
@@ -154,7 +171,7 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
           else line.quantity.focus();
         };
       }
-      if (encontrados.length > 8) elemento('small', resultados, 'Escribe más letras para afinar la búsqueda.');
+      if (encontrados.length > 8) elemento('small', resultados, 'Escribe más del nombre o código para afinar la búsqueda.');
     }
 
     let consulta = 0;
@@ -292,8 +309,8 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
       }
       const codigo = dato('Código');
       const buscador = elemento('div', group, '', 'venta-buscador');
-      const product = control(buscador, 'Buscar producto', 'input');
-      product.placeholder = 'Escribe el nombre del producto';
+      const product = control(buscador, 'Buscar por nombre o código', 'input');
+      product.placeholder = 'Nombre o código del producto';
       product.autocomplete = 'off';
       const resultados = elemento('div', buscador);
       resultados.setAttribute('aria-label', 'Coincidencias de productos');
@@ -323,7 +340,9 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
         if (event.key === 'Enter' || event.key === 'ArrowDown') {
           event.preventDefault();
           const first = resultados.querySelector('button');
-          if (event.key === 'Enter' && resultados.querySelectorAll('button').length === 1) first.click();
+          const exacto = resultados.querySelector('button[data-codigo-exacto="true"]');
+          if (event.key === 'Enter' && exacto) exacto.click();
+          else if (event.key === 'Enter' && resultados.querySelectorAll('button').length === 1) first.click();
           else first?.focus();
         }
       };
