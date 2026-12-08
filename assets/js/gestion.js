@@ -99,6 +99,7 @@ function formulario(parent, title, fields, values, save) {
     event.preventDefault();
     button.disabled = true;
     feedback.textContent = '';
+    feedback.className = 'mt-2 mb-0';
     try {
       const payload = Object.fromEntries(controls.map(([field, input]) => [
         field.key, field.type === 'number' ? input.valueAsNumber : input.value.trim() || null
@@ -109,6 +110,8 @@ function formulario(parent, title, fields, values, save) {
       await save(payload);
     } catch (error) {
       feedback.textContent = error.message;
+      feedback.className = 'alert alert-danger mt-2 mb-0';
+      msg(error.message, 'danger');
     } finally {
       button.disabled = false;
     }
