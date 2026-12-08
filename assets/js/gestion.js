@@ -40,6 +40,7 @@ async function abrirGestion(user) {
   let vistaVentas;
   let cargarInventario;
   let cargarInicio;
+  let cargarCategorias;
   let montarPendientes = () => {};
   const sidebar = $('#menuLateral');
   const menu = $('#menuPanel');
@@ -69,7 +70,8 @@ async function abrirGestion(user) {
     $('#resumenLicencias').hidden = panel !== 'licencias';
     profile.hidden = panel !== 'perfil';
     historial.hidden = panel !== 'actividad';
-    $('#altaEmpresa').hidden = !isSuper || panel !== 'empresas';
+    document.body.dataset.panelActivo = panel;
+    $('#altaEmpresa').hidden = !isSuper || panel !== 'altaEmpresaPanel';
     montarPendientes(panel);
     for (const section of detail.querySelectorAll('[data-vista]')) {
       section.hidden = !section.dataset.vista.split(' ').includes(panel);
@@ -81,19 +83,21 @@ async function abrirGestion(user) {
     if (panel === 'ventas') vistaVentas?.actualizarCatalogo?.();
     if (panel === 'historialVentas') vistaVentas?.cargarHistorial();
     if (panel === 'inventario' || panel === 'altaProducto') cargarInventario?.(panel === 'altaProducto');
+    if (panel === 'categorias') cargarCategorias?.();
   }
 
   function seleccionarPanel(next, focus = true) {
-    if (['usuarios', 'sucursales', 'altaSucursal', 'altaProducto', 'administradas'].includes(next) && !isSuper && memberships.get(selector.value)?.rol !== 'administrador') return;
-    if (['licencias', 'actividad', 'editor', 'asignarSucursales', 'empresas'].includes(next) && !isSuper) return;
+    if (['usuarios', 'altaUsuario', 'sucursales', 'altaSucursal', 'altaProducto', 'categorias', 'administradas'].includes(next) && !isSuper && memberships.get(selector.value)?.rol !== 'administrador') return;
+    if (['licencias', 'actividad', 'editor', 'asignarSucursales', 'empresas', 'altaEmpresaPanel'].includes(next) && !isSuper) return;
     if (next === 'caja' && !isSuper && memberships.get(selector.value)?.rol !== 'administrador') next = 'miCaja';
     if (next === 'licenciaEmpresa' && memberships.get(selector.value)?.rol !== 'administrador') return;
     panel = next;
-    if (next === 'altaProducto' || next === 'inventario') $('#menuInventarioAdmin').open = true;
+    if (['altaProducto','inventario','categorias'].includes(next)) $('#menuInventarioAdmin').open = true;
+    if (['empresas','altaEmpresaPanel'].includes(next)) $('#menuEmpresas').open = true;
+    if (['usuarios','altaUsuario'].includes(next)) $('#menuUsuarios').open = true;
     if (['altaSucursal','sucursales','asignarSucursales'].includes(next)) $('#menuSucursales').open = true;
     if (['ventas','historialVentas'].includes(next)) $('#menuVentas').open = true;
     if (['caja','miCaja'].includes(next)) $('#menuCaja').open = true;
-    if (next === 'reportes') $('#menuReportes').open = true;
     recordarVista();
     for (const button of navButtons) {
       if (button.dataset.panel === (panel === 'editor' ? 'licencias' : panel)) button.setAttribute('aria-current', 'page');
@@ -114,7 +118,7 @@ async function abrirGestion(user) {
     if (event.key === 'Escape' && menu.getAttribute('aria-expanded') === 'true') abrirMenu(false, true);
   });
   narrowScreen.addEventListener('change', () => abrirMenu(false));
-  sidebar.querySelector('[data-panel="empresas"]').hidden = !isSuper;
+  $('#menuEmpresas').hidden = !isSuper;
   sidebar.querySelector('[data-panel="licencias"]').hidden = !isSuper;
   sidebar.querySelector('[data-panel="actividad"]').hidden = !isSuper;
 
@@ -243,6 +247,7 @@ async function abrirGestion(user) {
     vistaVentas = undefined;
     cargarInventario = undefined;
     cargarInicio = undefined;
+    cargarCategorias = undefined;
     montarPendientes = () => {};
     detail.replaceChildren();
     status.textContent = '';
@@ -250,13 +255,14 @@ async function abrirGestion(user) {
     const gestionaCuentas = isSuper || memberships.get(empresa?.id)?.rol === 'administrador';
     $('#menuInventarioAdmin').hidden = !empresa && !gestionaCuentas;
     sidebar.querySelector('[data-panel="altaProducto"]').hidden = !gestionaCuentas;
-    sidebar.querySelector('[data-panel="usuarios"]').hidden = !gestionaCuentas;
+    $('#menuUsuarios').hidden = !gestionaCuentas;
+    sidebar.querySelector('[data-panel="categorias"]').hidden = !gestionaCuentas;
     sidebar.querySelector('[data-panel="caja"]').hidden = !gestionaCuentas;
     sidebar.querySelector('[data-panel="inventario"]').hidden = false;
     $('#menuSucursales').hidden = !gestionaCuentas;
     sidebar.querySelector('[data-panel="asignarSucursales"]').hidden = !isSuper;
     sidebar.querySelector('[data-panel="administradas"]').hidden = !gestionaCuentas;
-    if (!gestionaCuentas && ['usuarios', 'sucursales', 'altaSucursal', 'asignarSucursales', 'altaProducto', 'administradas'].includes(panel)) seleccionarPanel('inicio', false);
+    if (!gestionaCuentas && ['usuarios', 'altaUsuario', 'sucursales', 'altaSucursal', 'asignarSucursales', 'altaProducto', 'categorias', 'administradas'].includes(panel)) seleccionarPanel('inicio', false);
     if (!gestionaCuentas && panel === 'caja') seleccionarPanel('miCaja', false);
     const receipt = $('#altaResultado');
     if (receipt.dataset.empresa !== empresa?.id) {
@@ -398,6 +404,9 @@ async function abrirGestion(user) {
       if (vista === 'inicio' && !montados.has('inicio')) {
         montados.add('inicio'); cargarInicio = montarInicio(detail,id,empresa.nombre,permitidas,user.id,manager);
       }
+      if (vista === 'categorias' && manager && !montados.has('categorias')) {
+        montados.add('categorias'); cargarCategorias = montarCategorias(detail,id,write);
+      }
       if (['inventario','altaProducto'].includes(vista) && !montados.has('inventario')) {
         montados.add('inventario'); cargarInventario = montarInventario(detail,id,write,permitidas,manager);
       }
@@ -443,9 +452,9 @@ async function abrirGestion(user) {
       return;
     }
     if (write) {
-      const createUser = elemento('details', detail, '', 'border-top border-secondary pt-3 mb-3');
-      createUser.dataset.vista = 'usuarios';
-      elemento('summary', createUser, isSuper ? 'Crear cuenta' : 'Crear cuenta de vendedor');
+      const createUser = elemento('section', detail, '', 'mb-3');
+      createUser.dataset.vista = 'altaUsuario';
+      elemento('h2', createUser, isSuper ? 'Crear cuenta' : 'Crear cuenta de vendedor', 'h5');
       elemento('p', createUser, 'Confirma el correo con la persona antes de crear la cuenta.', 'muted small');
       const fields = [
         campo('nombre', 'Nombre', { maxLength: 120 }),
@@ -470,6 +479,9 @@ async function abrirGestion(user) {
           catch { msg('La cuenta se creó. Selecciona la empresa de nuevo para actualizar la lista.', 'warning'); }
         }
       });
+    } else {
+      const note = elemento('p',detail,'La licencia actual no permite crear cuentas.','muted');
+      note.dataset.vista='altaUsuario';
     }
     const correo = campo('correo', 'Correo del trabajador', { type: 'email', maxLength: 254 });
     const userRole = campo('rol', 'Rol', { options: roles, initial: 'usuario' });
@@ -599,8 +611,8 @@ async function abrirGestion(user) {
   if (isSuper) {
     $('#filtroLicencias').onchange = pintarResumenLicencias;
     const create = $('#altaEmpresa');
-    const details = elemento('details', create);
-    elemento('summary', details, 'Registrar empresa');
+    const details = elemento('section', create);
+    elemento('h2', details, 'Registrar empresa', 'h5');
     elemento('p', details, 'La cuenta nueva recibe una contraseña inicial para administrar esta empresa.', 'muted');
     formulario(details, 'Nueva empresa', [...datosEmpresa, campo('modoAdmin', 'Administrador responsable', { options: { nueva: 'Crear cuenta con contraseña inicial', existente: 'Usar cuenta existente' }, initial: 'nueva' }), campo('correo', 'Correo del administrador responsable', { type: 'email', maxLength: 254 }), campo('tipo', 'Tipo', {
       options: { cliente: 'Cliente', demo: 'Demo' }, initial: 'cliente'
@@ -621,11 +633,11 @@ async function abrirGestion(user) {
       } else {
         empresaId = await resultado(db.rpc('dan_crear_empresa_administrada', { ...empresa, correo }));
       }
-      details.open = false;
       details.querySelector('form').reset();
       msg('Empresa registrada con su administrador.', 'success');
       if (alta) mostrarAlta(empresaId, correo, 'administrador', alta, 'Empresa y administrador creados');
       await cargarEmpresas(empresaId);
+      seleccionarPanel('empresas',false);
       if (alta) $('#altaResultado').scrollIntoView({ block: 'center' });
     });
   }
