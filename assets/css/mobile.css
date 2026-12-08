@@ -83,3 +83,12 @@
   .dan-menu-backdrop{position:fixed;inset:0;z-index:5;display:block;border:0;background:#080c13aa;}
   body.dan-menu-abierto{overflow:hidden;}
 }
+
+.dan-topbar .dan-ubicacion { flex:1; min-width:0; padding-block:3px; }
+body:has(#panelPrincipal[hidden]) .dan-ubicacion { display:none; }
+.dan-topbar #tituloPanel { margin:0; font-size:clamp(.95rem,2vw,1.3rem); line-height:1.15; color:#fff; }
+.dan-topbar .dan-sesion { margin:0; color:#dce8f5; font-size:.76rem; line-height:1.2; overflow-wrap:anywhere; }
+@media (max-width:767.98px) {
+  body[data-page="dashboard"]:has(#panelPrincipal:not([hidden])) .dan-topbar .brand { display:none; }
+  .dan-topbar .dan-sesion { font-size:.69rem; }
+}
