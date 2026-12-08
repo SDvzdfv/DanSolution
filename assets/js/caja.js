@@ -207,6 +207,23 @@ async function abrirConteoCaja(parent, turno, usd, recargar) {
     const disponibleX = Math.max(1, ancho - horizontal - 16);
     const disponibleY = Math.max(1, alto - vertical - 16);
     form.style.width = Math.max(580, Math.min(820, disponibleX)) + 'px';
+    // Conservar el ancho; repartir el espacio vertical libre entre filas y controles.
+    form.style.setProperty('--conteo-aire', '0px');
+    const baseX = Math.max(form.offsetWidth, form.scrollWidth);
+    const escalaAncho = Math.min(1, disponibleX / baseX);
+    const objetivo = Math.floor(Math.min(disponibleY, alto * .90) / escalaAncho) - 2;
+    // Buscar el mayor espaciado que cabe en la pantalla, sin recortar contenido.
+    let bajo = 0;
+    let altoAire = 24;
+    if (Math.max(form.offsetHeight, form.scrollHeight) <= objetivo) {
+      for (let i = 0; i < 7; i++) {
+        const medio = (bajo + altoAire) / 2;
+        form.style.setProperty('--conteo-aire', medio + 'px');
+        if (Math.max(form.offsetHeight, form.scrollHeight) <= objetivo) bajo = medio;
+        else altoAire = medio;
+      }
+    }
+    form.style.setProperty('--conteo-aire', bajo.toFixed(2) + 'px');
     const naturalX = Math.max(form.offsetWidth, form.scrollWidth);
     const naturalY = Math.max(form.offsetHeight, form.scrollHeight);
     const escala = Math.min(1, disponibleX / naturalX, disponibleY / naturalY);
