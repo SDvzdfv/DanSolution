@@ -84,3 +84,16 @@
 .venta-buscador label { width: 100%; }
 .venta-coincidencia { display: block; width: 100%; text-align: left; color: #193958; background: #fff; border: 0; border-bottom: 1px solid #cbd6df; padding: 6px 8px; font-size: .85rem; }
 .venta-coincidencia:hover, .venta-coincidencia:focus-visible { background: #e6eff9; }
+
+/* Código y detalle son dos campos de búsqueda independientes. */
+.venta-codigo { min-width: 0; }
+.venta-codigo label { width: 100%; }
+.venta-resultados { grid-column: 1/-1; min-width: 0; }
+.venta-resultados:empty { display: none; }
+@media(min-width:801px) {
+  .venta-columnas,.venta-fila { grid-template-columns:minmax(100px,1.2fr) minmax(130px,2.5fr) minmax(65px,.8fr) 1fr 1fr 65px; }
+}
+@media(max-width:800px) {
+  .venta-fila .venta-codigo { grid-column:1; grid-row:1; }
+  .venta-fila .venta-buscador { grid-column:2/-1; grid-row:1; }
+}
