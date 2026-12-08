@@ -63,7 +63,7 @@ body[data-page="dashboard"] { --dan-topbar: 3rem; }
 .conteo-grid td:last-child { text-align: end; font-variant-numeric: tabular-nums; }
 @media (max-width: 650px) { .conteo-grid { grid-template-columns: 1fr; } }
 
-body:has([data-panel="caja"][aria-current="page"]) #gestion > :is(#busquedaEmpresa, label[for="empresaActual"], #empresaActual) {
+body:not(.dan-superadmin):has([data-panel="caja"][aria-current="page"]) #gestion > :is(#busquedaEmpresa, label[for="empresaActual"], #empresaActual) {
   display: none;
 }
 
