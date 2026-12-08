@@ -1,118 +1,97 @@
-.venta-hoja{--azul:#194580;background:#fff;color:#192b41;border:1px solid #c7d2df;border-top:5px solid var(--azul);border-radius:8px;padding:clamp(12px,2vw,26px);margin-bottom:24px;color-scheme:light}
-.venta-encabezado,.venta-herramientas,.venta-pie{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-.venta-encabezado h2{font-size:1.4rem;font-weight:700;margin:0}
-.venta-encabezado time{font-size:.9rem;color:#465c74}
-.venta-datos{display:grid;grid-template-columns:2fr 1fr 1fr;gap:14px;padding:16px 0 20px;border-bottom:1px solid #ccd6e2}
-.venta-hoja label{font-size:.85rem;color:#334b66;min-width:0}
-.venta-hoja :is(input,select){width:100%;background-color:white;color:#142940;border:1px solid #9caec1;border-radius:5px;padding:8px}
-.venta-herramientas{margin:18px 0 10px}
-.venta-herramientas h3{font-size:1rem;font-weight:650;margin:0}
-.venta-aviso{font-size:.88rem;margin:0 0 8px}
-.venta-detalle{min-height:180px}
-.venta-columnas,.venta-fila{display:grid;align-items:center;padding:8px}
-.venta-columnas{background:var(--azul);color:white;border-radius:4px;font-size:.82rem}
-.venta-fila{border:0;border-bottom:1px solid #dae1e9;margin:0 0 8px;min-width:0}
-.venta-celda{overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
-.venta-celda small{display:none}
-.venta-pie{border-top:3px solid var(--azul);padding:16px 0 0;margin-top:16px}
-.venta-pie strong{font-size:2rem;margin-left:auto;font-variant-numeric:tabular-nums}
-@media(min-width:801px){.venta-fila label{font-size:0}.venta-fila label :is(select,input){font-size:.95rem;margin:0!important}}
-@media(max-width:800px){.venta-datos,.venta-fila{grid-template-columns:repeat(2,minmax(0,1fr))}.venta-datos label:first-child,.venta-fila .venta-buscador{grid-column:1/-1}.venta-columnas{display:none}.venta-fila{border:1px solid #ccd6e2;border-radius:6px;padding:12px}.venta-celda small{display:block;color:#465c74}.venta-fila .venta-buscador{grid-row:1}.venta-pie button{width:100%}}
-
-/* La vista de ventas ocupa el espacio disponible junto al menú lateral. */
-#panelPrincipal:has(#gestion:not([hidden]) [data-vista="ventas"]:not([hidden])) {
-  width: 100%;
-  max-width: none;
-  padding-inline: clamp(6px, 1vw, 16px);
-  padding-block: 12px;
+/* Ventas: tarjetas como base; tabla compacta únicamente en escritorio amplio. */
+body[data-panel-activo="ventas"] #panelPrincipal{width:100%;max-width:none;min-width:0;padding:8px max(8px,env(safe-area-inset-right,0px)) max(12px,env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px));}
+body[data-panel-activo="ventas"] #panelPrincipal>:is(#tituloPanel,p.muted){display:none;}
+body[data-panel-activo="ventas"] #gestion{background:transparent;border:0;padding:0;box-shadow:none;min-width:0;}
+body[data-panel-activo="ventas"] #gestion>#busquedaEmpresa{display:none;}
+body[data-panel-activo="ventas"] #gestion>#empresaActual{margin-bottom:6px!important;}
+body[data-panel-activo="ventas"] #estadoLicencia{margin-bottom:4px;font-size:.85rem;}
+[data-vista="ventas"]{min-width:0;padding-top:0!important;border:0!important;margin-bottom:0!important;}
+.venta-hoja{--azul:#194580;background:#fff;color:#192b41;border:1px solid #c7d2df;border-top:4px solid var(--azul);border-radius:10px;padding:12px;margin:0;color-scheme:light;min-width:0;max-width:100%;}
+.venta-encabezado,.venta-herramientas,.venta-pie{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;min-width:0;}
+.venta-encabezado h2{font-size:1.15rem;font-weight:700;margin:0;}
+.venta-encabezado time{font-size:.8rem;color:#465c74;}
+.venta-datos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:12px 0;border-bottom:1px solid #ccd6e2;}
+.venta-datos:has(label[hidden]){grid-template-columns:repeat(2,minmax(0,1fr));}
+.venta-datos label:first-child{grid-column:1/-1;}
+.venta-hoja label{display:block;font-size:.85rem;color:#334b66;min-width:0;max-width:100%;}
+.venta-hoja :is(input,select){width:100%;min-width:0;max-width:100%;min-height:44px;font-size:16px;background:white;color:#142940;border:1px solid #9caec1;border-radius:6px;padding:8px;}
+.venta-hoja input[readonly]{background:#edf1f5;}
+.venta-herramientas{margin:12px 0 8px;}
+.venta-herramientas h3{font-size:1rem;font-weight:650;margin:0;}
+.venta-aviso,.venta-estado{font-size:.88rem;overflow-wrap:anywhere;margin:0 0 8px;}
+.venta-hoja p:empty{display:none;}
+.venta-detalle,.venta-detalle>div{min-width:0;max-width:100%;}
+.venta-columnas{display:none;}
+.venta-fila{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"codigo codigo" "detalle detalle" "resultados resultados" "cantidad cantidad" "precio importe" "acciones acciones";align-items:end;gap:8px;border:1px solid #ccd6e2;border-radius:10px;background:#f8fafc;padding:10px;margin:0 0 10px;min-width:0;max-width:100%;}
+.venta-fila>div{min-width:0;max-width:100%;}
+.venta-codigo{grid-area:codigo;display:flex;gap:8px;align-items:end;}
+.venta-codigo label{flex:1;min-width:0;}
+.venta-buscar-codigo{flex:0 0 auto;}
+.venta-buscador{grid-area:detalle;}
+.venta-resultados{grid-area:resultados;min-width:0;}
+.venta-resultados:empty{display:none;}
+.venta-cantidad{grid-area:cantidad;display:flex;gap:8px;align-items:end;}
+.venta-cantidad label{flex:1;min-width:0;}
+.venta-cantidad button{flex:0 0 auto;min-width:96px;}
+.venta-precio{grid-area:precio;}
+.venta-celda{grid-area:importe;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;font-weight:650;align-self:end;padding:8px 0;}
+.venta-celda small{display:block;color:#465c74;font-weight:400;font-size:.8rem;}
+.venta-acciones{grid-area:acciones;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;}
+.venta-acciones button{flex:1 1 auto;}
+.venta-hoja .btn{font-size:.88rem;min-height:44px;white-space:normal;padding:8px 10px;}
+.venta-fila:not(.venta-seleccionada) :is(.venta-cantidad,.venta-precio,.venta-celda,.venta-acciones){display:none;}
+.venta-fila:not(.venta-seleccionada):not(.venta-vacia) .venta-acciones{display:flex;}
+.venta-fila:not(.venta-seleccionada){grid-template-areas:"codigo codigo" "detalle detalle" "resultados resultados" "acciones acciones";}
+.venta-fila.venta-vacia{border-style:dashed;background:#fff;}
+.venta-fila.venta-vacia .venta-acciones{display:none;}
+.venta-coincidencia{display:block;width:100%;min-height:48px;text-align:start;color:#193958;background:#fff;border:1px solid #d5dfeb;border-radius:6px;padding:8px 10px;margin-bottom:4px;font-size:.92rem;overflow-wrap:anywhere;}
+.venta-coincidencia:hover,.venta-coincidencia:focus-visible{background:#e6eff9;}
+.venta-pie{position:sticky;bottom:0;z-index:3;background:#fff;border-top:2px solid var(--azul);padding:8px 0 max(8px,env(safe-area-inset-bottom,0px));box-shadow:0 -5px 12px #172d4610;}
+.venta-pie strong{font-size:1.45rem;margin-left:auto;font-variant-numeric:tabular-nums;}
+.venta-pie button{width:100%;min-height:48px;font-size:1rem;}
+.venta-hoja.venta-teclado .venta-pie{position:static;box-shadow:none;}
+.dan-imei-dialog{width:min(560px,calc(100% - 16px))!important;max-width:100%;max-height:calc(100dvh - 16px)!important;overscroll-behavior:contain;}
+.dan-imei-dialog input{font-size:16px;}
+.dan-imei-dialog input[type="checkbox"]{width:1.45rem;height:1.45rem;}
+.dan-imei-dialog .dan-imei-acciones{position:sticky;bottom:0;background:#fff;padding:8px 0;}
+.dan-imei-acciones button{flex:1;min-height:44px;}
+@media(max-width:420px){
+  .venta-datos,.venta-datos:has(label[hidden]){grid-template-columns:1fr;}
+  .venta-hoja{padding:9px;}
 }
-#gestion:has([data-vista="ventas"]:not([hidden])) {
-  background: transparent;
-  border: 0;
-  padding: 0;
-  border-radius: 0;
+@media(min-width:600px){
+  .venta-datos{grid-template-columns:2fr 1fr 1fr;}
+  .venta-datos:has(label[hidden]){grid-template-columns:2fr 1fr;}
+  .venta-datos label:first-child{grid-column:auto;}
+  .venta-fila{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);grid-template-areas:"codigo detalle" "resultados resultados" "cantidad precio" "acciones importe";}
+  .venta-fila:not(.venta-seleccionada){grid-template-areas:"codigo detalle" "resultados resultados" "acciones acciones";}
+  .venta-pie button{width:auto;min-width:150px;}
+  .venta-acciones{justify-content:flex-start;}
 }
-#gestion .venta-hoja {
-  border-inline: 0;
-  border-bottom: 0;
-  border-radius: 0;
-  padding-inline: clamp(8px, 1vw, 16px);
+@media(min-width:1100px) and (pointer:fine){
+  body[data-panel-activo="ventas"] #panelPrincipal:has(.venta-hoja){height:calc(100dvh - var(--dan-topbar));min-height:440px;display:flex;flex-direction:column;padding-block:4px;}
+  body[data-panel-activo="ventas"] #gestion:has(.venta-hoja),body[data-panel-activo="ventas"] #detalleEmpresa:has(.venta-hoja),[data-vista="ventas"]:not([hidden]):has(.venta-hoja),.venta-hoja,.venta-detalle{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0;}
+  .venta-detalle>div:not(.venta-columnas){flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;}
+  .venta-hoja{padding:8px 12px;border-radius:0;}
+  .venta-datos{padding:4px 0;gap:8px;}
+  .venta-herramientas{margin:6px 0;}
+  .venta-encabezado h2{font-size:1.4rem;}
+  .venta-columnas,.venta-fila,.venta-fila:not(.venta-seleccionada){display:grid;grid-template-columns:minmax(74px,.75fr) minmax(135px,2.8fr) minmax(120px,1.15fr) minmax(88px,1fr) minmax(80px,.9fr) minmax(140px,1.2fr);grid-template-areas:"codigo detalle cantidad precio importe acciones" "resultados resultados resultados resultados resultados resultados";gap:6px;align-items:center;padding:8px;}
+  .venta-columnas{grid-template-areas:none;background:var(--azul);color:white;border-radius:4px;font-size:.82rem;}
+  .venta-fila{border:0;border-bottom:1px solid #dae1e9;border-radius:0;background:white;margin-bottom:6px;}
+  .venta-fila.venta-vacia{border-style:solid;}
+  .venta-fila:not(.venta-seleccionada) :is(.venta-cantidad,.venta-precio,.venta-celda,.venta-acciones){display:flex;}
+  .venta-fila:not(.venta-seleccionada) .venta-acciones{display:flex;}
+  .venta-fila label{font-size:0;}
+  .venta-fila label :is(select,input){font-size:.95rem;margin:0!important;min-height:36px;padding:5px 6px;}
+  .venta-buscar-codigo{display:none;}
+  .venta-celda{display:block!important;padding:0;}
+  .venta-celda small{display:none;}
+  .venta-acciones{justify-content:flex-end;}
+  .venta-acciones button{flex:0 1 auto;}
+  .venta-cantidad button{min-width:0;}
+  .venta-hoja .btn{min-height:36px;font-size:.8rem;padding:4px 8px;}
+  .venta-pie{position:static;box-shadow:none;padding:5px 0 0;}
+  .venta-pie button{min-height:44px;font-size:.95rem;}
+  .venta-pie strong{font-size:2rem;}
 }
-
-/* El comprobante mantiene el cobro visible mientras crece el detalle. */
-#panelPrincipal:has(.venta-hoja):has([data-vista="ventas"]:not([hidden])) {
-  height: calc(100dvh - var(--dan-topbar));
-  display: flex;
-  flex-direction: column;
-  padding-block: 4px;
-}
-#panelPrincipal:has([data-vista="ventas"]:not([hidden])) > :is(#tituloPanel, p.muted),
-#gestion:has([data-vista="ventas"]:not([hidden])) > #busquedaEmpresa { display: none; }
-#gestion:has([data-vista="ventas"]:not([hidden])) > #empresaActual { margin-bottom: 4px !important; }
-#gestion:has([data-vista="ventas"]:not([hidden])) > #estadoLicencia { margin-bottom: 2px; }
-#gestion:has(.venta-hoja):has([data-vista="ventas"]:not([hidden])),
-#detalleEmpresa:has(.venta-hoja):has([data-vista="ventas"]:not([hidden])),
-[data-vista="ventas"]:not([hidden]):has(.venta-hoja),
-#gestion .venta-hoja,
-.venta-detalle {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-height: 0;
-}
-[data-vista="ventas"]:not([hidden]):has(.venta-hoja) { padding-top: 0 !important; margin-bottom: 0 !important; border: 0 !important; }
-#gestion .venta-hoja { margin: 0; padding-block: 6px; }
-.venta-datos { padding-block: 4px; gap: 6px; }
-.venta-herramientas { margin: 4px 0; }
-.venta-detalle > div:not(.venta-columnas) { flex: 1; min-height: 0; overflow-y: auto; }
-.venta-pie { padding-top: 4px; margin-top: 0; gap: 8px; }
-.venta-hoja p:empty { display: none; }
-@media(max-width:800px) {
-  .venta-encabezado h2 { font-size: 1.1rem; }
-  .venta-fila { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 4px; padding: 5px; }
-  .venta-pie button { width: auto; }
-  .venta-pie strong { font-size: 1.4rem; }
-  .venta-hoja :is(select,input) { padding-block: 4px; }
-}
-@media(max-height:540px) {
-  #gestion .venta-hoja { min-height: 20rem; }
-}
-
-.venta-buscador { min-width: 0; }
-.venta-buscador label { width: 100%; }
-.venta-coincidencia { display: block; width: 100%; text-align: left; color: #193958; background: #fff; border: 0; border-bottom: 1px solid #cbd6df; padding: 6px 8px; font-size: .85rem; }
-.venta-coincidencia:hover, .venta-coincidencia:focus-visible { background: #e6eff9; }
-
-/* Código y detalle son dos campos de búsqueda independientes. */
-.venta-codigo { min-width: 0; }
-.venta-codigo label { width: 100%; }
-.venta-resultados { grid-column: 1/-1; min-width: 0; }
-.venta-resultados:empty { display: none; }
- @media(max-width:800px) {
-  .venta-fila .venta-codigo { grid-column:1; grid-row:1; }
-  .venta-fila .venta-buscador { grid-column:2/-1; grid-row:1; }
-}
-
-.venta-codigo input { padding-inline: 6px; }
-@media(max-width:800px) {
-  .venta-fila .venta-codigo { max-width: 88px; }
-}
-
-/* Cantidad confirmada, precio editable y acciones alineadas a la derecha. */
-.venta-cantidad,.venta-precio,.venta-acciones { min-width:0; }
-.venta-cantidad { display:flex; gap:4px; align-items:center; }
-.venta-cantidad label { flex:1; min-width:0; }
-.venta-cantidad button,.venta-acciones button { white-space:nowrap; font-size:.74rem; padding:4px 6px; }
-.venta-precio label { width:100%; }
-.venta-precio input[readonly] { background:#edf1f5; }
-.venta-acciones { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:4px; }
-.venta-acciones [hidden] { display:none!important; }
-@media(min-width:801px) {
-  .venta-columnas,.venta-fila { grid-template-columns:clamp(62px,7vw,96px) minmax(110px,3fr) minmax(100px,1.15fr) minmax(82px,1fr) minmax(72px,.85fr) minmax(140px,auto); gap:6px; }
-}
-@media(max-width:800px) {
-  .venta-acciones { grid-column:1/-1; }
-}
-
-.venta-datos:has(label[hidden]) { grid-template-columns:2fr 1fr; }
-@media(max-width:800px){.venta-datos:has(label[hidden]) { grid-template-columns:1fr; }}
