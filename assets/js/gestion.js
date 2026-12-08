@@ -180,6 +180,7 @@ function seccion(parent, title, rows, fields, options = {}) {
 
 async function abrirGestion(user) {
   const isSuper = await resultado(db.rpc('es_superadministrador')) === true;
+  document.body.classList.toggle('dan-superadmin', isSuper);
   $('#roleLabel').textContent = isSuper ? 'Superadministrador' : 'Cuenta de empresa';
   const selector = $('#empresaActual');
   const search = $('#buscarEmpresa');
@@ -551,7 +552,7 @@ async function abrirGestion(user) {
     }
 
     cargarInventario = montarInventario(detail, id, write, manager ? sucursales.rows : sucursales.rows.filter(s => s.id === membership?.sucursal_id), manager);
-    cajaReportes = montarCajaReportes(detail, id, user.id, vigente);
+    cajaReportes = montarCajaReportes(detail, id, user.id, vigente, isSuper, sucursales.rows, directorio.data || []);
     vistaVentas = montarVentas(detail, id, user.id, sucursales.rows, vigente && (isSuper || Boolean(role)), manager ? undefined : membership?.sucursal_id || null);
     const branchFields = [datosEmpresa[0], datosEmpresa[2]];
     if (manager) seccion(detail, 'Sucursales', sucursales.rows, branchFields, {
