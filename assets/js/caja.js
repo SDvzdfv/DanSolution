@@ -1,15 +1,32 @@
-function montarCajaReportes(parent, empresa, usuario, vigente, isSuper = false, sucursales = [], directorio = []) {
+function montarCajaReportes(parent, empresa, usuario, vigente, isSuper = false, sucursales = [], directorio = [], nombreEmpresa = '', correoUsuario = '') {
   const caja = elemento('section', parent);
   caja.dataset.vista = 'caja';
   const reportes = elemento('section', parent);
   reportes.dataset.vista = 'reportes';
   const usd = cents => monedaVenta.format(Number(cents) / 100);
   let version = 0;
+  const nombresSucursal = new Map(sucursales.map(s=>[s.id,s.nombre]));
+  async function datosCierre(id) {
+    const t = await resultado(db.from('cajas').select('id,responsable,apertura,cierre,inicial,contado,esperado,denominaciones,sucursal_apertura_id').eq('empresa_id',empresa).eq('id',id).single());
+    if (!t.cierre) throw new Error('La caja todavía no está cerrada.');
+    const filas = await resultado(db.rpc('dan_cobros_turno',{p_caja:id}));
+    t.cobros = Object.fromEntries(filas.map(f=>[f.medio,{cantidad:f.cantidad,total:f.total}]));
+    t.nombreEmpresa = nombreEmpresa;
+    t.nombreSucursal = nombresSucursal.get(t.sucursal_apertura_id) || 'No registrada al abrir';
+    t.nombreResponsable = correoUsuario || usuario;
+    return t;
+  }
+  async function verMiCierre(id, mostrarPdf = false) {
+    try {
+      const t = await datosCierre(id);
+      await abrirConteoCaja(document.body,t,usd,null,{soloLectura:true,mostrarPdf});
+    } catch(error) { msg('No se pudo cargar el comprobante: '+error.message,'warning'); }
+  }
   let miCaja = caja;
   let personal;
   let cargarSupervision;
   if (isSuper) {
-    cargarSupervision = montarSupervisionCajas(caja, empresa, usuario, sucursales, directorio, usd);
+    cargarSupervision = montarSupervisionCajas(caja, empresa, usuario, sucursales, directorio, usd, nombreEmpresa);
     personal = elemento('details', caja, '', 'panel mt-3');
     elemento('summary', personal, 'Mi caja (solo si voy a registrar ventas)', 'fw-semibold');
     miCaja = elemento('div', personal);
@@ -36,7 +53,7 @@ function montarCajaReportes(parent, empresa, usuario, vigente, isSuper = false, 
       if (abierta) elemento('p', caja, 'Apertura ' + fechaVenta.format(new Date(abierta.apertura)) + ' · Fondo inicial ' + usd(abierta.inicial));
       if (abierta) {
         const iniciar = elemento('button', caja, 'Contar monedas y billetes', 'btn btn-primary mb-3');
-        iniciar.onclick = () => abrirConteoCaja(caja, abierta, usd, cargarCaja);
+        iniciar.onclick = () => abrirConteoCaja(caja, abierta, usd, cargarCaja, {alCerrar: id => verMiCierre(id,true)});
       } else if (vigente) {
         const form = elemento('form', caja, '', 'panel mb-3');
         const label = elemento('label', form, 'Efectivo inicial (USD)', 'form-label');
@@ -64,6 +81,8 @@ function montarCajaReportes(parent, empresa, usuario, vigente, isSuper = false, 
         elemento('strong', item, fechaVenta.format(new Date(t.cierre)));
         elemento('p', item, 'Esperado ' + usd(t.esperado) + ' · Contado ' + usd(t.contado) + ' · ' +
           (diferencia === 0 ? 'Caja cuadrada' : (diferencia > 0 ? 'Sobrante ' : 'Faltante ') + usd(Math.abs(diferencia))));
+        const ver = elemento('button',item,'Ver conteo y comprobante','btn btn-sm btn-outline-primary');
+        ver.type = 'button'; ver.onclick = () => verMiCierre(t.id);
       }
     } catch (error) { if (actual === version) caja.textContent = error.message; }
   }
@@ -102,7 +121,7 @@ function montarCajaReportes(parent, empresa, usuario, vigente, isSuper = false, 
   return { cargarCaja, cargarReporte };
 }
 
-function montarSupervisionCajas(parent, empresa, usuario, sucursales, directorio, usd) {
+function montarSupervisionCajas(parent, empresa, usuario, sucursales, directorio, usd, nombreEmpresa) {
   const panel = elemento('section', parent, '', 'mb-3');
   elemento('h2', panel, 'Supervisión de cajas', 'h5 mb-1');
   elemento('p', panel, 'Consulta los turnos de la empresa sin abrir tu propia caja. Esta vista es de solo lectura.', 'muted small');
@@ -167,12 +186,12 @@ function montarSupervisionCajas(parent, empresa, usuario, sucursales, directorio
         }
         elemento('h3', item, 'Cobros por método de pago', 'h6');
         for (const [medio,nombreMedio] of Object.entries(pagosVenta)) elemento('p',item,nombreMedio+' · '+(cobros[medio]?.cantidad || 0)+' ventas · '+usd(cobros[medio]?.total || 0),'small mb-1');
-        if (t.cierre && t.denominaciones && Object.keys(t.denominaciones).length) {
-          const conteo = elemento('details', item);
-          elemento('summary', conteo, 'Ver conteo de monedas y billetes', 'small');
-          for (const [clave,cantidad] of Object.entries(t.denominaciones)) {
-            elemento('p', conteo, (clave.startsWith('m')?'Monedas':'Billetes')+' de '+usd(Number(clave.slice(1)))+' · '+cantidad+' unidades','small mb-1');
-          }
+        if (t.cierre) {
+          const ver = elemento('button', item, 'Ver conteo de monedas y billetes', 'btn btn-outline-primary btn-sm mt-2');
+          ver.type = 'button';
+          ver.onclick = () => abrirConteoCaja(document.body, {...t, nombreEmpresa, nombreSucursal:nombre,
+            nombreResponsable:persona?.nombre || persona?.correo || (t.responsable === usuario ? 'Mi cuenta' : t.responsable),
+            referenciaSucursal:t.origen_sucursal}, usd, null, {soloLectura:true});
         }
       }
       aviso.textContent = filas.length ? filas.length + ' turno(s) en esta página. Selecciona una caja para ver su detalle.' : 'No hay cajas que coincidan con los filtros.';
@@ -194,12 +213,19 @@ function montarSupervisionCajas(parent, empresa, usuario, sucursales, directorio
   return cargar;
 }
 
-async function abrirConteoCaja(parent, turno, usd, recargar) {
+async function abrirConteoCaja(parent, turno, usd, recargar, opciones = {}) {
+  const soloLectura = opciones.soloLectura === true;
+  const tieneConteo = Boolean(turno.denominaciones && Object.keys(turno.denominaciones).length);
   const dialog = elemento('dialog', parent, '', 'conteo-caja');
   dialog.setAttribute('aria-label', 'Conteo de monedas y billetes');
   const marco = elemento('div', dialog, '', 'conteo-marco');
   const form = elemento('form', marco);
-  elemento('h2', form, 'Conteo de monedas y billetes', 'h4');
+  elemento('h2', form, soloLectura ? 'Comprobante de cierre de caja' : 'Conteo de monedas y billetes', 'h4');
+  if (soloLectura) {
+    elemento('p',form,[turno.nombreEmpresa,turno.nombreSucursal,turno.nombreResponsable].filter(Boolean).join(' · '),'small mb-1');
+    elemento('p',form,'Apertura: '+fechaVenta.format(new Date(turno.apertura))+' · Cierre: '+fechaVenta.format(new Date(turno.cierre)),'small muted mb-1');
+    if (!tieneConteo) elemento('p',form,'Este cierre no conserva el desglose de denominaciones. Se muestran los totales registrados.','small text-secondary mb-1');
+  }
   const grid = elemento('div', form, '', 'conteo-grid');
   const grupos = [];
   let esperado;
@@ -219,6 +245,11 @@ async function abrirConteoCaja(parent, turno, usd, recargar) {
       const input = elemento('input', elemento('td', fila), '', 'form-control');
       Object.assign(input, {type:'number', min:'0', max:'9999999', step:'1', placeholder:'0', inputMode:'numeric'});
       input.setAttribute('aria-label', titulo + ' de ' + usd(valor));
+      if (soloLectura) {
+        input.readOnly = true;
+        input.value = tieneConteo ? String(turno.denominaciones[prefijo+valor] ?? 0) : '';
+        if (!tieneConteo) input.placeholder = '—';
+      }
       return {clave: prefijo + valor, valor, input, importe: elemento('td', fila)};
     });
     const pie = elemento('tr', elemento('tfoot', tabla));
@@ -241,10 +272,16 @@ async function abrirConteoCaja(parent, turno, usd, recargar) {
   const aviso = elemento('p', form, '', 'mt-2');
   aviso.setAttribute('role', 'status');
   const acciones = elemento('div', form, '', 'd-flex gap-2 justify-content-end');
-  const cancelar = elemento('button', acciones, 'Cancelar', 'btn btn-outline-secondary');
+  const cancelar = elemento('button', acciones, soloLectura ? 'Cerrar' : 'Cancelar', 'btn btn-outline-secondary');
   cancelar.type = 'button';
   cancelar.onclick = () => dialog.close();
   const guardar = elemento('button', acciones, 'Confirmar cierre', 'btn btn-primary');
+  guardar.hidden = soloLectura;
+  let abrirPdf;
+  if (soloLectura) {
+    const botones = montarAccionesPdf(acciones,turno,usd);
+    abrirPdf = botones.ver;
+  }
   dialog.onclose = () => dialog.remove();
   dialog.oncancel = event => { if (ocupado) event.preventDefault(); };
   function calcular() {
@@ -253,23 +290,24 @@ async function abrirConteoCaja(parent, turno, usd, recargar) {
       let suma = 0;
       for (const p of grupo.piezas) {
         const importe = p.valor * (p.input.valueAsNumber || 0);
-        p.importe.textContent = usd(importe);
+        p.importe.textContent = soloLectura && !tieneConteo ? '—' : usd(importe);
         suma += importe;
       }
-      grupo.subtotal.textContent = usd(suma);
+      grupo.subtotal.textContent = soloLectura && !tieneConteo ? '—' : usd(suma);
       contado += suma;
     }
-    fisico.textContent = usd(contado);
+    if (soloLectura) contado = turno.contado == null ? null : Number(turno.contado);
+    fisico.textContent = contado == null ? '—' : usd(contado);
     const delta = contado - esperado;
-    diferencia.textContent = esperado === undefined ? '—' : delta === 0 ? 'Caja cuadrada'
+    diferencia.textContent = esperado === undefined || contado == null ? '—' : delta === 0 ? 'Caja cuadrada'
       : (delta > 0 ? 'Sobrante ' : 'Faltante ') + usd(Math.abs(delta));
-    guardar.disabled = ocupado || esperado === undefined || !form.checkValidity();
+    guardar.disabled = soloLectura || ocupado || esperado === undefined || !form.checkValidity();
   }
   async function cargarResumen() {
     esperado = undefined;
     sistema.textContent = '…';
     calcular();
-    const filas = await resultado(db.rpc('dan_cobros_turno', {p_caja: turno.id}));
+    const filas = soloLectura ? Object.entries(turno.cobros || {}).map(([medio,f])=>({medio,...f})) : await resultado(db.rpc('dan_cobros_turno', {p_caja: turno.id}));
     pagos.replaceChildren();
     elemento('h3', pagos, 'Cobros del turno', 'h6');
     esperado = Number(turno.inicial);
@@ -282,25 +320,30 @@ async function abrirConteoCaja(parent, turno, usd, recargar) {
       if (medio === 'efectivo') esperado += importe;
     }
     linea(pagos, 'Total cobrado').textContent = usd(total);
-    sistema.textContent = usd(esperado);
+    if (soloLectura) esperado = turno.esperado == null ? undefined : Number(turno.esperado);
+    sistema.textContent = esperado === undefined ? '—' : usd(esperado);
     calcular();
   }
   form.oninput = calcular;
   form.onsubmit = async event => {
     event.preventDefault();
-    if (guardar.disabled || !window.confirm('¿Confirmar el cierre con ' + usd(contado) + ' en efectivo?')) return;
+    if (soloLectura || guardar.disabled || !window.confirm('¿Confirmar el cierre con ' + usd(contado) + ' en efectivo?')) return;
     ocupado = true;
     cancelar.disabled = true;
     calcular();
     const conteo = Object.fromEntries(grupos.flatMap(g => g.piezas.map(p => [p.clave, p.input.valueAsNumber || 0])));
     try {
       await resultado(db.rpc('dan_cerrar_con_conteo', {p_caja: turno.id, p_conteo: conteo, p_esperado: esperado}));
-      dialog.close();
-      await recargar();
     } catch (error) {
       aviso.textContent = error.message;
       try { await cargarResumen(); } catch { aviso.textContent += ' Vuelve a abrir el conteo.'; }
-    } finally { ocupado = false; cancelar.disabled = false; calcular(); }
+      ocupado = false; cancelar.disabled = false; calcular();
+      return;
+    }
+    dialog.close();
+    msg('Caja cerrada correctamente.','success');
+    try { await recargar(); } catch { msg('Caja cerrada. Actualiza la vista para consultar el historial.','warning'); }
+    if (opciones.alCerrar) await opciones.alCerrar(turno.id);
   };
   // Reservar el tamaño visual exacto del formulario escalado, no su tamaño original.
   const ajustarVista = () => {
@@ -355,5 +398,124 @@ async function abrirConteoCaja(parent, turno, usd, recargar) {
   window.addEventListener('resize', ajustarVista);
   window.visualViewport?.addEventListener('resize', ajustarVista);
   ajustarVista();
-  try { await cargarResumen(); } catch { aviso.textContent = 'No se pudo cargar el resumen. Cancela y vuelve a abrir el conteo.'; }
+  try {
+    await cargarResumen();
+    if (soloLectura && opciones.mostrarPdf) void abrirPdf();
+  } catch { aviso.textContent = 'No se pudo cargar el resumen. Cierra y vuelve a abrir el conteo.'; }
+}
+
+
+function montarAccionesPdf(acciones, turno, usd) {
+  const ver = elemento('button', acciones, 'Ver PDF', 'btn btn-outline-primary');
+  const descargar = elemento('button', acciones, 'Descargar PDF', 'btn btn-outline-primary');
+  const imprimir = elemento('button', acciones, 'Imprimir', 'btn btn-primary');
+  ver.type = descargar.type = imprimir.type = 'button';
+  const archivo = 'Cierre-caja-' + turno.id + '.pdf';
+  let generacion;
+  function obtener() {
+    if (!generacion) generacion = generarPdfCierre(turno,usd).catch(err=>{generacion=null;throw err;});
+    return generacion;
+  }
+  async function ejecutar(accion) {
+    try { await accion(await obtener()); }
+    catch(err) { msg('No se pudo generar el PDF: '+err.message,'warning'); }
+  }
+  async function verPdf() {
+    await ejecutar(pdf => {
+      const url = URL.createObjectURL(pdf.output('blob'));
+      const dialog = elemento('dialog', document.body, '', 'pdf-cierre-caja');
+      dialog.setAttribute('aria-label','Reporte PDF de cierre de caja');
+      const header = elemento('div',dialog,'','d-flex flex-wrap align-items-center gap-2 mb-2');
+      elemento('h2',header,'Reporte de cierre de caja','h5 me-auto mb-0');
+      const link = elemento('a',header,'Descargar PDF','btn btn-outline-primary btn-sm');
+      link.href=url; link.download=archivo;
+      const print = elemento('button',header,'Imprimir','btn btn-primary btn-sm');
+      print.type='button'; print.onclick=()=>imprimirReporteCaja(turno,usd);
+      const cerrar=elemento('button',header,'Cerrar','btn btn-outline-secondary btn-sm');
+      cerrar.type='button'; cerrar.onclick=()=>dialog.close();
+      const iframe=elemento('iframe',dialog);
+      iframe.src=url; iframe.title='Vista previa del PDF de cierre';
+      const abrir=elemento('a',dialog,'Abrir PDF en otra pestaña','small mt-1');
+      abrir.href=url; abrir.target='_blank'; abrir.rel='noopener';
+      dialog.onclose=()=>{dialog.remove(); URL.revokeObjectURL(url);};
+      dialog.showModal();
+    });
+  }
+  ver.onclick=verPdf;
+  descargar.onclick=()=>ejecutar(pdf=>pdf.save(archivo));
+  imprimir.onclick=()=>imprimirReporteCaja(turno,usd);
+  return {ver:verPdf};
+}
+
+function contenidoReporteCaja(turno,usd) {
+  const tieneConteo=Boolean(turno.denominaciones && Object.keys(turno.denominaciones).length);
+  const monto=v=>v == null ? 'No registrado' : usd(v);
+  const cobros=turno.cobros || {};
+  const meta=[
+    ['Empresa',turno.nombreEmpresa || 'No registrada'],
+    ['Sucursal',turno.nombreSucursal || 'No registrada'],
+    ['Responsable',turno.nombreResponsable || turno.responsable || 'No registrado'],
+    ['Apertura',fechaVenta.format(new Date(turno.apertura))],
+    ['Cierre',fechaVenta.format(new Date(turno.cierre))],
+    ['Referencia',turno.id]
+  ];
+  if(turno.referenciaSucursal) meta.splice(2,0,['Origen de sucursal',turno.referenciaSucursal]);
+  const tablaConteo=(prefijo,valores)=> {
+    let subtotal=0;
+    const filas=valores.map(valor=>{
+      const n=tieneConteo ? Number(turno.denominaciones[prefijo+valor] ?? 0) : null;
+      if(n!==null)subtotal+=n*valor;
+      return [usd(valor),n===null?'—':String(n),n===null?'—':usd(n*valor)];
+    });
+    filas.push(['Subtotal','',tieneConteo?usd(subtotal):'—']);
+    return filas;
+  };
+  const diferencia=turno.contado == null || turno.esperado == null ? null : Number(turno.contado)-Number(turno.esperado);
+  return {meta,tieneConteo,monedas:tablaConteo('m',[100,50,25,10,5,1]),billetes:tablaConteo('b',[10000,5000,2000,1000,500,200,100]),
+    efectivo:[['Fondo inicial',monto(turno.inicial)],['Efectivo esperado',monto(turno.esperado)],['Efectivo contado',monto(turno.contado)],['Diferencia',diferencia===null?'No registrada':diferencia===0?'Caja cuadrada':(diferencia>0?'Sobrante ':'Faltante ')+usd(Math.abs(diferencia))]],
+    pagos:[...Object.entries(pagosVenta).map(([medio,nombre])=>[nombre,String(cobros[medio]?.cantidad || 0),usd(cobros[medio]?.total || 0)]),['Total',String(Object.values(cobros).reduce((s,f)=>s+Number(f.cantidad||0),0)),usd(Object.values(cobros).reduce((s,f)=>s+Number(f.total||0),0))]]
+  };
+}
+
+async function generarPdfCierre(turno,usd) {
+  await cargarBibliotecaStock('jspdf@3.0.4/dist/jspdf.umd.min.js','sha384-5D+9rOA7QhIVVlbglgjfeZ3vcuDz3a+TTrJbV3qiZqHpkTOTowdlTqQXF8E8pw/j');
+  await cargarBibliotecaStock('jspdf-autotable@5.0.2/dist/jspdf.plugin.autotable.min.js','sha384-voAWf+DQNBx+Eya8tGEw2DHSo8aPM0bTyJhi+ZbLLfV6HzrvPV/UqIvc3+ULj7bS');
+  const r=contenidoReporteCaja(turno,usd);
+  const pdf=new window.jspdf.jsPDF({unit:'mm',format:'a4'});
+  pdf.setProperties({title:'DanSolutions | Cierre de caja'});
+  pdf.setTextColor(20,46,75); pdf.setFontSize(18); pdf.setFont('helvetica','bold'); pdf.text('DanSolutions',14,17);
+  pdf.setFontSize(13); pdf.text('Comprobante de cierre de caja',14,25);
+  const base={theme:'grid',styles:{fontSize:9,cellPadding:2,textColor:[23,45,70]},headStyles:{fillColor:[25,69,128]},margin:{left:14,right:14}};
+  pdf.autoTable({...base,startY:30,body:r.meta,columnStyles:{0:{cellWidth:38,fontStyle:'bold'}}});
+  let y=pdf.lastAutoTable.finalY+4;
+  if(!r.tieneConteo){pdf.setFontSize(9);pdf.setFont('helvetica','normal');pdf.text('Desglose de denominaciones no registrado en este cierre.',14,y);y+=5;}
+  const lado=88;
+  pdf.autoTable({...base,startY:y,tableWidth:lado,margin:{left:14,right:108},head:[['Monedas','Cantidad','Importe']],body:r.monedas});
+  const finMonedas=pdf.lastAutoTable.finalY;
+  pdf.autoTable({...base,startY:y,tableWidth:lado,margin:{left:108,right:14},head:[['Billetes','Cantidad','Importe']],body:r.billetes});
+  y=Math.max(finMonedas,pdf.lastAutoTable.finalY)+5;
+  pdf.autoTable({...base,startY:y,head:[['Resumen de efectivo','Valor']],body:r.efectivo});
+  pdf.autoTable({...base,startY:pdf.lastAutoTable.finalY+4,head:[['Método de pago','Ventas','Total']],body:r.pagos});
+  return pdf;
+}
+
+function imprimirReporteCaja(turno,usd) {
+  const ventana=window.open('','_blank');
+  if(!ventana){msg('Permite las ventanas emergentes o abre el PDF y usa su opción de impresión.','warning');return;}
+  ventana.opener=null;
+  const d=ventana.document, r=contenidoReporteCaja(turno,usd);
+  d.title='DanSolutions | Cierre de caja';
+  const style=d.createElement('style');
+  style.textContent='@page{size:A4;margin:12mm}body{font:11px Arial,sans-serif;color:#172d46;margin:16px}h1{font-size:20px;margin:0 0 5px}h2{font-size:15px;margin:0 0 10px}table{border-collapse:collapse;width:100%;margin-bottom:10px;break-inside:avoid}th,td{padding:4px 6px;border:1px solid #bccbda;text-align:left}th{background:#194580;color:#fff;print-color-adjust:exact;-webkit-print-color-adjust:exact}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}button{padding:8px 14px;margin:8px 0}@media print{button{display:none}body{margin:0}}';
+  d.head.append(style);
+  function el(tag,parent,txt){const e=d.createElement(tag);if(txt!==undefined)e.textContent=txt;parent.append(e);return e;}
+  el('h1',d.body,'DanSolutions');el('h2',d.body,'Comprobante de cierre de caja');
+  const btn=el('button',d.body,'Imprimir');btn.onclick=()=>ventana.print();
+  function tabla(parent,headers,filas){const t=el('table',parent);if(headers){const tr=el('tr',el('thead',t));headers.forEach(h=>el('th',tr,h));}const tb=el('tbody',t);filas.forEach(f=>{const tr=el('tr',tb);f.forEach(v=>el('td',tr,String(v)));});}
+  tabla(d.body,null,r.meta);
+  if(!r.tieneConteo)el('p',d.body,'Desglose de denominaciones no registrado en este cierre.');
+  const grid=el('div',d.body);grid.className='grid';
+  tabla(grid,['Monedas','Cantidad','Importe'],r.monedas);tabla(grid,['Billetes','Cantidad','Importe'],r.billetes);
+  tabla(d.body,['Resumen de efectivo','Valor'],r.efectivo);tabla(d.body,['Método de pago','Ventas','Total'],r.pagos);
+  ventana.focus();ventana.setTimeout(()=>ventana.print(),150);
 }
