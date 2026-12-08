@@ -94,6 +94,17 @@ function montarAccionesPdf(acciones, turno, usd) {
   return {ver:verPdf};
 }
 
+function detalleVentasCierre(turno, usd) {
+  if (!Array.isArray(turno.ventas)) return [['Detalle no disponible', '', '', '']];
+  if (!turno.ventas.length) return [['Turno sin ventas', '', '', '']];
+  return turno.ventas.map(venta => [
+    fechaVenta.format(new Date(venta.fecha)),
+    venta.items.map(item => (item.observacion || item.descripcion) + ' · ' + item.cantidad + ' × ' + usd(item.precio_centavos)).join('\n'),
+    pagosVenta[venta.pago] || venta.pago,
+    usd(venta.total_centavos)
+  ]);
+}
+
 function contenidoReporteCaja(turno,usd) {
   const tieneConteo=Boolean(turno.denominaciones && Object.keys(turno.denominaciones).length);
   const monto=v=>v == null ? 'No registrado' : usd(v);
@@ -118,7 +129,7 @@ function contenidoReporteCaja(turno,usd) {
     return filas;
   };
   const diferencia=turno.contado == null || turno.esperado == null ? null : Number(turno.contado)-Number(turno.esperado);
-  return {meta,tieneConteo,monedas:tablaConteo('m',[100,50,25,10,5,1]),billetes:tablaConteo('b',[10000,5000,2000,1000,500,200,100]),
+  return {meta,tieneConteo,ventas:detalleVentasCierre(turno,usd),monedas:tablaConteo('m',[100,50,25,10,5,1]),billetes:tablaConteo('b',[10000,5000,2000,1000,500,200,100]),
     efectivo:[['Fondo inicial',monto(turno.inicial)],['Efectivo esperado',monto(turno.esperado)],['Efectivo contado',monto(turno.contado)],['Diferencia',diferencia===null?'No registrada':diferencia===0?'Caja cuadrada':(diferencia>0?'Sobrante ':'Faltante ')+usd(Math.abs(diferencia))]],
     pagos:[...Object.entries(pagosVenta).map(([medio,nombre])=>[nombre,String(cobros[medio]?.cantidad || 0),usd(cobros[medio]?.total || 0)]),['Total',String(Object.values(cobros).reduce((s,f)=>s+Number(f.cantidad||0),0)),usd(Object.values(cobros).reduce((s,f)=>s+Number(f.total||0),0))]]
   };
@@ -142,6 +153,7 @@ async function generarPdfCierre(turno,usd) {
   y=Math.max(finMonedas,pdf.lastAutoTable.finalY)+5;
   pdf.autoTable({...base,startY:y,head:[['Resumen de efectivo','Valor']],body:r.efectivo});
   pdf.autoTable({...base,startY:pdf.lastAutoTable.finalY+4,head:[['Método de pago','Ventas','Total']],body:r.pagos});
+  pdf.autoTable({...base,startY:pdf.lastAutoTable.finalY+4,head:[['Fecha de venta','Detalle de productos','Pago','Total']],body:r.ventas});
   return pdf;
 }
 
@@ -152,7 +164,7 @@ function imprimirReporteCaja(turno,usd) {
   const d=ventana.document, r=contenidoReporteCaja(turno,usd);
   d.title='DanSolutions | Cierre de caja';
   const style=d.createElement('style');
-  style.textContent='@page{size:A4;margin:12mm}body{font:11px Arial,sans-serif;color:#172d46;margin:16px}h1{font-size:20px;margin:0 0 5px}h2{font-size:15px;margin:0 0 10px}table{border-collapse:collapse;width:100%;margin-bottom:10px;break-inside:avoid}th,td{padding:4px 6px;border:1px solid #bccbda;text-align:left}th{background:#194580;color:#fff;print-color-adjust:exact;-webkit-print-color-adjust:exact}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}button{padding:8px 14px;margin:8px 0}@media print{button{display:none}body{margin:0}}';
+  style.textContent='@page{size:A4;margin:12mm}body{font:11px Arial,sans-serif;color:#172d46;margin:16px}h1{font-size:20px;margin:0 0 5px}h2{font-size:15px;margin:0 0 10px}table{border-collapse:collapse;width:100%;margin-bottom:10px;break-inside:avoid}td{white-space:pre-line}th,td{padding:4px 6px;border:1px solid #bccbda;text-align:left}th{background:#194580;color:#fff;print-color-adjust:exact;-webkit-print-color-adjust:exact}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}button{padding:8px 14px;margin:8px 0}@media print{button{display:none}body{margin:0}}';
   d.head.append(style);
   function el(tag,parent,txt){const e=d.createElement(tag);if(txt!==undefined)e.textContent=txt;parent.append(e);return e;}
   el('h1',d.body,'DanSolutions');el('h2',d.body,'Comprobante de cierre de caja');
@@ -163,5 +175,7 @@ function imprimirReporteCaja(turno,usd) {
   const grid=el('div',d.body);grid.className='grid';
   tabla(grid,['Monedas','Cantidad','Importe'],r.monedas);tabla(grid,['Billetes','Cantidad','Importe'],r.billetes);
   tabla(d.body,['Resumen de efectivo','Valor'],r.efectivo);tabla(d.body,['Método de pago','Ventas','Total'],r.pagos);
+  el('h2',d.body,'Detalle de ventas');
+  tabla(d.body,['Fecha de venta','Detalle de productos','Pago','Total'],r.ventas);
   ventana.focus();ventana.setTimeout(()=>ventana.print(),150);
 }
