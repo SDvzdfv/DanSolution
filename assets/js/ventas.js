@@ -22,10 +22,10 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
     elemento('p', section, 'Pide al administrador que te asigne una sucursal activa para registrar ventas.', 'muted');
   }
   const actualizarCatalogo = puedeRegistrar ? agregarFormulario() : null;
-  if (!puedeRegistrar) elemento('p', section, 'Consulta el historial de ventas en Empresas.', 'muted');
+  if (!puedeRegistrar) elemento('p', section, 'Consulta el historial de ventas en el menú Ventas.', 'muted');
 
   const historial = elemento('section', parent);
-  historial.dataset.vista = 'empresas';
+  historial.dataset.vista = 'historialVentas';
   const header = elemento('div', historial, '', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mt-4 mb-2');
   elemento('h2', header, 'Historial de ventas', 'h5 mb-0');
   const refresh = elemento('button', header, 'Actualizar', 'btn btn-outline-light btn-sm');
@@ -104,6 +104,7 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
       branch.value = sucursalAsignada;
       branch.disabled = true;
     }
+    if (sucursales.filter(s=>s.estado==='activa').length===1) branch.closest('label').hidden = true;
     const toolbar = elemento('div', form, '', 'venta-herramientas');
     elemento('h3', toolbar, 'Detalle de productos');
     const availability = elemento('p', form, '', 'venta-aviso');
@@ -127,7 +128,7 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
     let saving = false;
     let saleId = crypto.randomUUID();
 
-    const normalizar = texto => String(texto ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+    const normalizar = normalizarBusqueda;
 
     function coincidenciasProducto(catalogo, texto, soloCodigo = false) {
       const consulta = normalizar(texto);
@@ -156,7 +157,7 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
       line.codigo.value = item.codigo || '';
       line.resultados.replaceChildren();
       actualizarTotal();
-      if (enfocar) { line.quantity.focus(); line.quantity.select(); }
+      if (enfocar) line.quantity.focus();
     }
 
     function confirmarCodigo(line, enfocar = true) {
