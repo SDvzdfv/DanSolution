@@ -78,6 +78,8 @@ function montarAccionesPdf(acciones, turno, usd) {
       print.type='button'; print.onclick=()=>imprimirReporteCaja(turno,usd);
       const cerrar=elemento('button',header,'Cerrar','btn btn-outline-secondary btn-sm');
       cerrar.type='button'; cerrar.onclick=()=>dialog.close();
+      const movil=window.matchMedia('(max-width:767.98px), (pointer: coarse)').matches;
+      if(movil) elemento('p',dialog,'Si tu celular no muestra el PDF aquí, usa Descargar PDF o Abrir PDF en otra pestaña.','small muted');
       const iframe=elemento('iframe',dialog);
       iframe.src=url; iframe.title='Vista previa del PDF de cierre';
       const abrir=elemento('a',dialog,'Abrir PDF en otra pestaña','small mt-1');
