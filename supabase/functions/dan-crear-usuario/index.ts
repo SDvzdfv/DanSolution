@@ -1,16 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2.86.0";
 
-const site = "https://dansolutions.foamyonyx32.chatgpt.site";
-const headers = {
-  "Access-Control-Allow-Origin": site,
-  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Cache-Control": "no-store",
-  "Content-Type": "application/json",
-  "Vary": "Origin",
-};
-const reply = (status: number, body: object) =>
-  new Response(JSON.stringify(body), { status, headers });
+const allowedOrigins = new Set(["https://dansolutions.foamyonyx32.chatgpt.site", "https://dansolutions.onrender.com"]);
 const uuid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
 
 function generarClave() {
@@ -19,6 +9,17 @@ function generarClave() {
 }
 
 Deno.serve(async (request) => {
+  const origin = request.headers.get("Origin");
+  const headers: Record<string, string> = {
+    "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Cache-Control": "no-store",
+    "Content-Type": "application/json",
+    "Vary": "Origin",
+  };
+  if (origin && allowedOrigins.has(origin)) headers["Access-Control-Allow-Origin"] = origin;
+  const reply = (status: number, body: object) =>
+    new Response(JSON.stringify(body), { status, headers });
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
   if (request.method !== "POST") return reply(405, { message: "Método no permitido." });
 
