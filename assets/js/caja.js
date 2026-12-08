@@ -88,7 +88,8 @@ function montarCajaReportes(parent, empresa, usuario, vigente) {
 async function abrirConteoCaja(parent, turno, usd, recargar) {
   const dialog = elemento('dialog', parent, '', 'conteo-caja');
   dialog.setAttribute('aria-label', 'Conteo de monedas y billetes');
-  const form = elemento('form', dialog);
+  const marco = elemento('div', dialog, '', 'conteo-marco');
+  const form = elemento('form', marco);
   elemento('h2', form, 'Conteo de monedas y billetes', 'h4');
   const grid = elemento('div', form, '', 'conteo-grid');
   const grupos = [];
@@ -192,31 +193,39 @@ async function abrirConteoCaja(parent, turno, usd, recargar) {
       try { await cargarResumen(); } catch { aviso.textContent += ' Vuelve a abrir el conteo.'; }
     } finally { ocupado = false; cancelar.disabled = false; calcular(); }
   };
-  // Medir el contenido real y ajustar su escala sin alterar la distribución.
+  // Reservar el tamaño visual exacto del formulario escalado, no su tamaño original.
   const ajustarVista = () => {
     if (!dialog.open) return;
-    form.style.zoom = '1';
-    if (window.innerWidth <= 650) return;
+    const viewport = window.visualViewport;
+    const ancho = Math.min(window.innerWidth, viewport?.width || window.innerWidth);
+    const alto = Math.min(window.innerHeight, viewport?.height || window.innerHeight);
     const estilo = getComputedStyle(dialog);
-    const espacio = Math.min(window.innerHeight, window.visualViewport?.height || window.innerHeight) * .96
-      - parseFloat(estilo.paddingTop) - parseFloat(estilo.paddingBottom)
-      - parseFloat(estilo.borderTopWidth) - parseFloat(estilo.borderBottomWidth) - 4;
-    const altura = form.getBoundingClientRect().height;
-    if (altura > espacio && espacio > 0) form.style.zoom = String(espacio / altura);
+    const horizontal = parseFloat(estilo.paddingLeft) + parseFloat(estilo.paddingRight)
+      + parseFloat(estilo.borderLeftWidth) + parseFloat(estilo.borderRightWidth);
+    const vertical = parseFloat(estilo.paddingTop) + parseFloat(estilo.paddingBottom)
+      + parseFloat(estilo.borderTopWidth) + parseFloat(estilo.borderBottomWidth);
+    const disponibleX = Math.max(1, ancho - horizontal - 16);
+    const disponibleY = Math.max(1, alto - vertical - 16);
+    form.style.width = Math.max(580, Math.min(820, disponibleX)) + 'px';
+    const naturalX = Math.max(form.offsetWidth, form.scrollWidth);
+    const naturalY = Math.max(form.offsetHeight, form.scrollHeight);
+    const escala = Math.min(1, disponibleX / naturalX, disponibleY / naturalY);
+    form.style.transform = 'scale(' + escala + ')';
+    marco.style.width = Math.ceil(naturalX * escala) + 'px';
+    marco.style.height = Math.ceil(naturalY * escala) + 'px';
+    dialog.scrollTop = 0;
+    dialog.scrollLeft = 0;
   };
-  const observador = new ResizeObserver(() => ajustarVista());
-  const cambios = new MutationObserver(() => ajustarVista());
+  const observador = new ResizeObserver(ajustarVista);
   const cerrarAnterior = dialog.onclose;
   dialog.onclose = () => {
     observador.disconnect();
-    cambios.disconnect();
     window.removeEventListener('resize', ajustarVista);
     window.visualViewport?.removeEventListener('resize', ajustarVista);
     cerrarAnterior();
   };
   dialog.showModal();
-  observador.observe(dialog);
-  cambios.observe(form, {childList:true, subtree:true, characterData:true});
+  observador.observe(form);
   window.addEventListener('resize', ajustarVista);
   window.visualViewport?.addEventListener('resize', ajustarVista);
   ajustarVista();
