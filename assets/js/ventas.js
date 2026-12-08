@@ -265,18 +265,18 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
       const otros = new Set(lines.filter(l => l !== line && l.productoId === item.id).flatMap(l => l.imeis.map(claveImei)));
       const opciones = disponibles(item).filter(p => !otros.has(claveImei(p)));
       const elegidos = new Set(line.imeis.map(claveImei).filter(k=>opciones.some(p=>claveImei(p)===k)));
-      const dialog = elemento('dialog', section, '', 'rounded-4 border shadow p-3');
+      const dialog = elemento('dialog', section, '', 'rounded-4 border shadow p-3 dan-imei-dialog');
       dialog.style.cssText = 'width:min(560px,94vw);max-height:88dvh;overflow:auto;color:#172d48;background:white;border-color:#cbd5e1';
       dialog.setAttribute('aria-label','Seleccionar IMEI del celular');
       elemento('h2', dialog, 'Seleccionar IMEI', 'h5');
       elemento('p', dialog, item.nombre + ' · Selecciona ' + cantidad + ' equipo(s)', 'text-secondary small');
       const search = elemento('input', dialog, '', 'form-control mb-2');
-      search.type = 'search'; search.placeholder = 'Buscar IMEI 1 o IMEI 2'; search.setAttribute('aria-label','Buscar IMEI');
+      search.type = 'search'; search.inputMode='numeric'; search.placeholder = 'Buscar IMEI 1 o IMEI 2'; search.setAttribute('aria-label','Buscar IMEI');
       const contador = elemento('p', dialog, '', 'small fw-semibold');
       const lista = elemento('div', dialog, '', 'd-grid gap-2 mb-3');
       const aviso = elemento('p', dialog, '', 'small text-danger');
       if (opciones.length < cantidad) aviso.textContent = 'No hay suficientes equipos con IMEI registrados. Completa sus IMEI en Stock.';
-      const acciones = elemento('div', dialog, '', 'd-flex justify-content-end gap-2');
+      const acciones = elemento('div', dialog, '', 'd-flex justify-content-end gap-2 dan-imei-acciones');
       const cancelar = elemento('button', acciones, 'Cancelar', 'btn btn-outline-secondary');
       const guardar = elemento('button', acciones, 'Guardar IMEI', 'btn btn-primary');
       cancelar.type = guardar.type = 'button';
@@ -309,7 +309,8 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
       dialog.onclose = () => dialog.remove();
       pintar();
       dialog.showModal();
-      search.focus();
+      if (window.matchMedia('(pointer: coarse)').matches) { dialog.tabIndex=-1;dialog.focus({preventScroll:true}); }
+      else search.focus();
     }
 
     function valoresLinea(line) {
@@ -393,16 +394,19 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
       codigo.type = 'text';
       codigo.placeholder = 'Código';
       codigo.autocomplete = 'off';
+      codigo.enterKeyHint = 'search';
       codigo.spellcheck = false;
       const buscador = elemento('div', group, '', 'venta-buscador');
       const product = control(buscador, 'Detalle del producto', 'input');
       product.placeholder = 'Nombre del producto';
       product.autocomplete = 'off';
+      product.enterKeyHint = 'search';
       product.required = false;
 
       const cantidadWrap = elemento('div', group, '', 'venta-cantidad');
       const quantity = control(cantidadWrap, 'Cantidad', 'input');
       quantity.type = 'number';
+      quantity.inputMode = 'numeric';
       quantity.min = 1;
       quantity.max = 100000;
       quantity.value = 1;
