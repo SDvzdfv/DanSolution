@@ -165,13 +165,17 @@ function inventarioLocal(section, empresaId, sucursalId, nombreSucursal, puedeEd
     indicador.textContent='Página '+(pagina+1)+' de '+Math.max(1,Math.ceil(visible.length/tamano));
     if(!visible.length)return;
     const tabla=elemento('table',list,'','table align-middle table-hover');
-    const tr=elemento('tr',elemento('thead',tabla));
-    for(const nombre of ['Código','Producto','Categoría','Mayor','Cliente final','Stock','Estado','Acciones']){
-      const th=elemento('th',tr,nombre);th.scope='col';
+    tabla.setAttribute('role','table');
+    const cabecera=elemento('thead',tabla);cabecera.setAttribute('role','rowgroup');
+    const tr=elemento('tr',cabecera);tr.setAttribute('role','row');
+    const columnas=['Código','Producto','Categoría','Mayor','Cliente final','Stock','Estado','Acciones'];
+    for(const nombre of columnas){
+      const th=elemento('th',tr,nombre);th.scope='col';th.setAttribute('role','columnheader');
     }
-    const cuerpo=elemento('tbody',tabla);
+    const cuerpo=elemento('tbody',tabla);cuerpo.setAttribute('role','rowgroup');
     for (const row of visible.slice(pagina*tamano,(pagina+1)*tamano)) {
-      const entry=elemento('tr',cuerpo);
+      const entry=elemento('tr',cuerpo,'','dan-stock-producto');
+      entry.setAttribute('role','row');
       elemento('td',entry,row.codigo || '—','text-break');
       const producto=elemento('td',entry,'','text-break');
       elemento('strong',producto,row.nombre);
@@ -182,10 +186,12 @@ function inventarioLocal(section, empresaId, sucursalId, nombreSucursal, puedeEd
       const estado=elemento('td',entry);
       elemento('span',estado,row.activo?'Activo':'Inactivo',row.activo?'badge text-bg-success':'badge text-bg-secondary');
       const acciones=elemento('td',entry,'','text-nowrap');
+      [...entry.cells].forEach((celda,n)=>{celda.dataset.label=columnas[n];celda.setAttribute('role','cell');});
       const celular=esCategoriaCelular(row.categoria);
       if(!celular&&!puedeEditar){acciones.textContent='—';continue;}
-      const detalles=elemento('tr',cuerpo);detalles.hidden=true;
-      const contenedor=elemento('td',detalles);contenedor.colSpan=8;
+      const detalles=elemento('tr',cuerpo,'','dan-stock-detalles');detalles.hidden=true;
+      detalles.setAttribute('role','row');
+      const contenedor=elemento('td',detalles);contenedor.colSpan=8;contenedor.setAttribute('role','cell');contenedor.setAttribute('aria-colspan','8');
       const boton=elemento('button',acciones,puedeEditar?'Ver / editar':'Ver IMEI','btn btn-outline-primary btn-sm');
       boton.type='button';boton.setAttribute('aria-expanded','false');
       let creado=false;
