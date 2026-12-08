@@ -192,3 +192,5 @@ body[data-page="dashboard"] .dan-sidebar {
 .dan-sidebar details > button .dan-nav-label { font-size:.9rem; }
 
 body[data-panel-activo="altaEmpresaPanel"] #gestion > :is(#busquedaEmpresa,label[for="empresaActual"],#empresaActual,#estadoLicencia,#detalleEmpresa) { display:none; }
+
+.dan-nav-icon svg { width:20px;height:20px;display:block; }
