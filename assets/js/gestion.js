@@ -255,7 +255,7 @@ async function abrirGestion(user) {
   }
 
   function seleccionarPanel(next, focus = true) {
-    if (['usuarios', 'sucursales', 'altaProducto'].includes(next) && !isSuper && memberships.get(selector.value)?.rol !== 'administrador') return;
+    if (['usuarios', 'sucursales', 'altaProducto', 'administradas'].includes(next) && !isSuper && memberships.get(selector.value)?.rol !== 'administrador') return;
     if (['licencias', 'actividad', 'editor'].includes(next) && !isSuper) return;
     if (next === 'licenciaEmpresa' && memberships.get(selector.value)?.rol !== 'administrador') return;
     panel = next;
@@ -416,7 +416,8 @@ async function abrirGestion(user) {
     sidebar.querySelector('[data-panel="usuarios"]').hidden = !gestionaCuentas;
     sidebar.querySelector('[data-panel="inventario"]').hidden = !empresa || gestionaCuentas;
     sidebar.querySelector('[data-panel="sucursales"]').hidden = !gestionaCuentas;
-    if (!gestionaCuentas && ['usuarios', 'sucursales', 'altaProducto'].includes(panel)) seleccionarPanel('empresas', false);
+    sidebar.querySelector('[data-panel="administradas"]').hidden = !gestionaCuentas;
+    if (!gestionaCuentas && ['usuarios', 'sucursales', 'altaProducto', 'administradas'].includes(panel)) seleccionarPanel('empresas', false);
     const receipt = $('#altaResultado');
     if (receipt.dataset.empresa !== empresa?.id) {
       receipt.replaceChildren();
@@ -446,7 +447,7 @@ async function abrirGestion(user) {
       resultado(db.rpc('licencia_vigente', { p_empresa_id: id })),
       manager ? resultado(db.from('licencias').select('*').eq('empresa_id', id).maybeSingle()) : null,
       listado(db.from('sucursales').select('id,nombre,estado', { count: 'exact' }).eq('empresa_id', id).order('nombre')),
-      listado(db.from('empresas_administradas').select('id,nombre,ruc,estado', { count: 'exact' }).eq('empresa_titular_id', id).order('nombre')),
+      manager ? listado(db.from('empresas_administradas').select('id,nombre,ruc,estado', { count: 'exact' }).eq('empresa_titular_id', id).order('nombre')) : { rows: [], count: 0 },
       manager ? resultado(db.from('usuarios_empresas').select('id,usuario_id,rol,estado,sucursal_id').eq('empresa_id', id).order('fecha_creacion')) : [],
       manager ? listado(db.from('usuarios_empresas').select('id', { count: 'exact', head: true })
         .eq('empresa_id', id).eq('estado', 'activo')) : { count: null },
@@ -559,7 +560,7 @@ async function abrirGestion(user) {
       add: write && (payload => guardar(db.from('sucursales').insert({ ...payload, empresa_id: id }))),
       edit: write && ((row, payload) => guardar(db.from('sucursales').update(payload).eq('id', row.id).eq('empresa_id', id)))
     });
-    seccion(detail, 'Negocios del cliente', administradas.rows, datosEmpresa, {
+    if (manager) seccion(detail, 'Negocios del cliente', administradas.rows, datosEmpresa, {
       view: 'administradas',
       searchPlaceholder: 'Nombre o RUC',
       filters: filtrosDe(id, 'administradas'),
