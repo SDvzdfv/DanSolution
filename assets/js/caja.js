@@ -230,6 +230,14 @@ function montarSupervisionCajas(parent, empresa, usuario, sucursales, directorio
 
 async function abrirConteoCaja(parent, turno, usd, recargar, opciones = {}) {
   const soloLectura = opciones.soloLectura === true;
+  if (soloLectura && !Array.isArray(turno.ventas)) {
+    try {
+      const ventas = await consultarPaginasVentas(() => db.from('ventas')
+        .select('id,fecha,pago,items,total_centavos').eq('caja_id',turno.id));
+      const cantidad = Object.values(turno.cobros || {}).reduce((s,f) => s + Number(f.cantidad),0);
+      if (ventas.length === cantidad) turno.ventas = ventas;
+    } catch { /* El comprobante conserva el resumen si falla la consulta del detalle. */ }
+  }
   const vistaPrevia = opciones.vistaPrevia === true;
   const tieneConteo = Boolean(turno.denominaciones && Object.keys(turno.denominaciones).length);
   const dialog = elemento('dialog', parent, '', 'conteo-caja');
@@ -296,6 +304,15 @@ async function abrirConteoCaja(parent, turno, usd, recargar, opciones = {}) {
   guardar.hidden = soloLectura || vistaPrevia;
   let abrirPdf;
   if (soloLectura) {
+    const detalle = elemento('details', form);
+    elemento('summary', detalle, 'Detalle de ventas del turno');
+    const lista = elemento('div', detalle);
+    lista.style.maxHeight = '160px';
+    lista.style.overflowY = 'auto';
+    for (const fila of detalleVentasCierre(turno,usd)) {
+      const linea = elemento('p', lista, fila.filter(Boolean).join(' · '), 'small border-bottom mb-1');
+      linea.style.whiteSpace = 'pre-line';
+    }
     const botones = montarAccionesPdf(acciones,turno,usd);
     abrirPdf = botones.ver;
   }
