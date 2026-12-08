@@ -117,6 +117,8 @@ function inventarioLocal(section, empresaId, sucursalId, nombreSucursal, puedeEd
       elemento('p', entry, code + (row.categoria || 'Sin categoría') + ' · Mayor: ' + (row.precio_mayor_centavos == null ? '—' : monedaVenta.format(row.precio_mayor_centavos / 100)) + ' · Cliente final: ' + monedaVenta.format(row.precio_centavos / 100) + ' · ' + total + inactive, 'muted mb-1');
       if (esCategoriaCelular(row.categoria)) {
         const pares = row.imeis || [];
+        const pendientes = Math.max(0, row.existencias - pares.length + (row.imeis_vendidos || []).length);
+        if (pendientes) elemento('p', entry, pendientes + ' celular(es) pendientes de registrar IMEI.', 'text-warning small mb-1');
         const imeis = elemento('details', entry, '', 'mb-2');
         elemento('summary', imeis, 'IMEI registrados: ' + pares.length);
         elemento('p', imeis, 'Consulta los equipos registrados y su estado de venta.', 'muted small mb-1');
@@ -164,6 +166,8 @@ function inventarioLocal(section, empresaId, sucursalId, nombreSucursal, puedeEd
     const values = row ? { ...row, mayor: row.precio_mayor_centavos == null ? '' : (row.precio_mayor_centavos / 100).toFixed(2), precio: (row.precio_centavos / 100).toFixed(2), stock: row.existencias,
       estado: row.activo ? 'disponible' : 'inactivo' } : {};
     const previos = row?.imeis || [];
+    const vendidos = row?.imeis_vendidos || [];
+    const vendido = par => Boolean(par && vendidos.some(p => p.imei1 === par.imei1 && p.imei2 === par.imei2));
     let paresInputs = [];
     const borradores = previos.map(p => [p.imei1,p.imei2]);
     formulario(container, row ? 'Datos del producto' : 'Nuevo producto', fields, values, async ({ nombre, codigo, categoria, mayor, precio, stock, estado }) => {
@@ -177,10 +181,11 @@ function inventarioLocal(section, empresaId, sucursalId, nombreSucursal, puedeEd
       if (esCategoriaCelular(categoria)) {
         if (quantity > 500 || paresInputs.length > 500) throw new Error('Registra hasta 500 celulares por operación.');
         const pares = paresInputs.map(([a,b]) => ({imei1:a.value.trim(),imei2:b.value.trim()}));
-        if (pares.some(p => Boolean(p.imei1) !== Boolean(p.imei2) || (p.imei1 && !/^\\d{15}$/.test(p.imei1)) || (p.imei2 && !/^\\d{15}$/.test(p.imei2)))) throw new Error('Completa ambos IMEI con 15 dígitos por equipo.');
+        if (pares.some(p => Boolean(p.imei1) !== Boolean(p.imei2) || (p.imei1 && !/^[0-9]{15}$/.test(p.imei1)) || (p.imei2 && !/^[0-9]{15}$/.test(p.imei2)))) throw new Error('Completa ambos IMEI con 15 dígitos por equipo.');
         const completos = pares.filter(p => p.imei1 && p.imei2);
-        const minimo = row ? previos.length + Math.max(0,quantity-row.existencias) : quantity;
-        if (completos.length < minimo) throw new Error('Registra los dos IMEI de cada equipo nuevo y conserva los anteriores.');
+        if (!row && completos.length !== quantity) throw new Error('Registra los dos IMEI de cada celular nuevo.');
+        if (vendidos.some(p => !completos.some(q => q.imei1 === p.imei1 && q.imei2 === p.imei2))) throw new Error('No se pueden modificar los IMEI de equipos vendidos.');
+        if (completos.length - vendidos.length > quantity) throw new Error('Hay más celulares con IMEI que unidades en stock. Quita los IMEI de los equipos que ya no están en inventario.');
         const numeros = completos.flatMap(p => [p.imei1,p.imei2]);
         if (new Set(numeros).size !== numeros.length) throw new Error('Hay un IMEI repetido.');
         payload.imeis = completos;
@@ -222,22 +227,40 @@ function inventarioLocal(section, empresaId, sucursalId, nombreSucursal, puedeEd
       elemento('legend', grupo, 'IMEI de los celulares', 'h6');
       const n = Number(stock.value);
       if (!Number.isInteger(n) || n < 0 || n > 500) { elemento('p', grupo, 'Ingresa una cantidad válida de hasta 500 unidades.', 'text-danger'); return; }
-      const nuevos = row ? Math.max(0,n-row.existencias) : n;
-      const cantidad = row ? Math.max(n,previos.length+nuevos) : n;
+      const cantidad = row ? Math.max(n + vendidos.length, previos.length) : n;
       if (cantidad > 500) { elemento('p', grupo, 'Máximo 500 registros por operación.', 'text-danger'); return; }
-      elemento('p', grupo, row ? 'Conserva los IMEI registrados. Puedes completar los equipos anteriores sin IMEI.' : 'Ingresa los dos IMEI de cada equipo (15 dígitos cada uno).', 'muted small');
+      elemento('p', grupo, row ? 'Puedes guardar la cantidad y completar los IMEI pendientes después. Para reducir el stock, quita los IMEI de los equipos retirados. Los vendidos no se pueden editar.' : 'Ingresa los dos IMEI de cada equipo (15 dígitos cada uno).', 'muted small');
+      const resumen = elemento('p', grupo, '', 'small fw-semibold');
+      function actualizarResumen() {
+        const completos = paresInputs.filter(([a,b]) => /^[0-9]{15}$/.test(a.value.trim()) && /^[0-9]{15}$/.test(b.value.trim())).length - vendidos.length;
+        resumen.textContent = Math.max(0,completos) + ' de ' + n + ' equipos en stock con IMEI · ' + Math.max(0,n-completos) + ' pendientes';
+        resumen.classList.toggle('text-danger', completos > n);
+      }
       for (let i=0;i<cantidad;i++) {
         const bloque = elemento('div', grupo, '', 'border rounded p-2 mb-2');
         elemento('strong', bloque, 'Celular ' + (i+1), 'small');
         const fila = elemento('div', bloque, '', 'row g-2');
-        const obligatorio = !row || i < previos.length || i >= cantidad-nuevos;
+        const bloqueado = vendido(previos[i]);
+        const obligatorio = !row || bloqueado;
+        if (bloqueado) elemento('span', bloque, ' · Vendido', 'text-secondary small');
         paresInputs.push([0,1].map(j => {
           const label = elemento('label', fila, 'IMEI ' + (j+1), 'col-12 col-sm-6 small');
           const input = elemento('input', label, '', 'form-control form-control-sm');
-          Object.assign(input,{type:'text',inputMode:'numeric',maxLength:15,pattern:'[0-9]{15}',required:obligatorio,readOnly:Boolean(previos[i] && (row?.imeis_vendidos || []).some(p=>p.imei1===previos[i].imei1 && p.imei2===previos[i].imei2)),autocomplete:'off',value:borradores[i]?.[j] || ''});
+          Object.assign(input,{type:'text',inputMode:'numeric',maxLength:15,pattern:'[0-9]{15}',required:obligatorio,readOnly:bloqueado,autocomplete:'off',value:borradores[i]?.[j] || ''});
+          input.addEventListener('input', actualizarResumen);
           return input;
         }));
+        if (row && !bloqueado) {
+          const quitar = elemento('button', bloque, 'Quitar IMEI', 'btn btn-sm btn-outline-secondary mt-2');
+          quitar.type = 'button';
+          quitar.onclick = () => {
+            if (paresInputs[i].some(input => input.value) && !window.confirm('¿Quitar este par de IMEI del inventario?')) return;
+            paresInputs[i].forEach(input => { input.value = ''; });
+            actualizarResumen();
+          };
+        }
       }
+      actualizarResumen();
     }
     categoria.addEventListener('change', actualizarImeis);
     stock.addEventListener('input', actualizarImeis);
