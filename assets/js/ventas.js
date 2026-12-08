@@ -30,7 +30,75 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
     puedeRegistrar = false;
     elemento('p', section, 'Pide al administrador que te asigne una sucursal activa para registrar ventas.', 'muted');
   }
+  const opciones = vendedor ? elemento('div', section, '', 'd-flex gap-2 mb-3') : null;
+  const nueva = elemento('div', section);
   const actualizarCatalogo = puedeRegistrar ? agregarFormulario() : null;
+  if (vendedor) {
+    const panel = elemento('section', section);
+    panel.hidden = true;
+    const botonNueva = elemento('button', opciones, 'Nueva venta');
+    const botonHoy = elemento('button', opciones, 'Mis ventas de hoy');
+    const estado = elemento('p', panel, '', 'small mb-2');
+    estado.setAttribute('role', 'status');
+    const lista = elemento('div', panel);
+    let version = 0;
+    function cambiar(verHoy) {
+      version++;
+      nueva.hidden = verHoy;
+      panel.hidden = !verHoy;
+      for (const [boton, activo] of [[botonHoy, verHoy], [botonNueva, !verHoy]]) {
+        boton.type = 'button';
+        boton.className = activo ? 'btn btn-primary' : 'btn btn-outline-primary';
+        boton.setAttribute('aria-pressed', String(activo));
+      }
+      if (verHoy) void consultarHoy(version);
+    }
+    async function consultarHoy(actual) {
+      lista.replaceChildren();
+      if (!sucursalAsignada) { estado.textContent = 'Sin sucursal asignada.'; return; }
+      estado.textContent = 'Consultando ventas de hoy…';
+      const dia = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Guayaquil' }).format(new Date());
+      const desde = new Date(dia + 'T00:00:00-05:00');
+      const hasta = new Date(desde.getTime() + 86400000);
+      const ventas = [];
+      try {
+        let ultima;
+        do {
+          let consulta = db.from('ventas').select('id,fecha,items,pago,total_centavos')
+            .eq('empresa_id', empresaId).eq('creado_por', userId).eq('sucursal_id', sucursalAsignada)
+            .gte('fecha', desde.toISOString()).lt('fecha', hasta.toISOString())
+            .order('fecha', {ascending:false}).order('id', {ascending:false}).limit(100);
+          if (ultima) consulta = consulta.or('fecha.lt.' + ultima.fecha + ',and(fecha.eq.' + ultima.fecha + ',id.lt.' + ultima.id + ')');
+          const {data, error} = await consulta;
+          if (actual !== version) return;
+          if (error) throw error;
+          ventas.push(...data);
+          ultima = data.length === 100 ? data[data.length - 1] : null;
+        } while (ultima);
+        if (!ventas.length) { estado.textContent = 'Hoy todavía no tienes ventas en esta sucursal.'; return; }
+        const importes = {};
+        let total = 0;
+        for (const venta of ventas) {
+          const monto = Number(venta.total_centavos);
+          total += monto;
+          importes[venta.pago] = (importes[venta.pago] || 0) + monto;
+          const detalle = elemento('details', lista, '', 'border-top py-2');
+          const primero = venta.items[0];
+          const titulo = primero?.observacion || primero?.descripcion || 'Venta';
+          const extra = venta.items.length > 1 ? ' (+' + (venta.items.length - 1) + ')' : '';
+          elemento('summary', detalle, fechaVenta.format(new Date(venta.fecha)) + ' · ' + titulo + extra + ' · ' + pagosVenta[venta.pago] + ' · ' + monedaVenta.format(monto / 100));
+          for (const item of venta.items) elemento('p', detalle, (item.observacion || item.descripcion) + ' · ' + item.cantidad + ' × ' + monedaVenta.format(item.precio_centavos / 100), 'small mb-1');
+        }
+        const medios = Object.entries(pagosVenta).filter(([clave]) => clave === 'efectivo' || clave === 'transferencia' || importes[clave]);
+        estado.textContent = ventas.length + (ventas.length === 1 ? ' venta' : ' ventas') + ' · Total vendido ' + monedaVenta.format(total / 100) + ' · ' + medios.map(([clave, nombre]) => nombre + ' ' + monedaVenta.format((importes[clave] || 0) / 100)).join(' · ');
+      } catch {
+        if (actual === version) estado.textContent = 'No se pudieron cargar las ventas. Pulsa Mis ventas de hoy para reintentar.';
+      }
+    }
+    botonHoy.onclick = () => cambiar(true);
+    botonNueva.onclick = () => cambiar(false);
+    cambiar(!puedeRegistrar);
+  }
   if (!puedeRegistrar) elemento('p', section, 'Consulta el historial de ventas en el menú Ventas.', 'muted');
 
   const historial = elemento('section', parent);
@@ -90,7 +158,7 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
   }
 
   function agregarFormulario() {
-    const form = elemento('form', section, '', 'venta-hoja');
+    const form = elemento('form', nueva, '', 'venta-hoja');
     form.dataset.bsTheme = 'light';
     const encabezado = elemento('header', form, '', 'venta-encabezado');
     const tituloVenta=elemento('h2', encabezado, 'Comprobante de venta');
