@@ -18,13 +18,14 @@ function montarInventario(parent, empresaId, puedeEditar, sucursales, manager) {
   const section = elemento('section', parent, '', 'border-top border-secondary pt-3 mb-4');
   section.dataset.vista = manager ? 'inventario altaProducto' : 'inventario';
   if (!sucursales.length) {
-    elemento('p', section, manager ? 'Registra una sucursal para comenzar su inventario.' : 'Pide al administrador que te asigne una sucursal.');
-    return;
+    elemento('p', section, manager ? 'Registra una sucursal o solicita su asignación para gestionar el inventario.' : 'Pide al administrador que te asigne una sucursal.');
+    return () => {};
   }
   const label = elemento('label', section, 'Inventario de la sucursal', 'form-label');
   const selector = elemento('select', label, '', 'form-select');
   selector.disabled = !manager;
   for (const local of sucursales) selector.add(new Option(local.nombre, local.id));
+  if (sucursales.length === 1) label.hidden = true;
   const contenido = elemento('div', section);
   let cargar;
   let vistaAlta = false;
@@ -97,39 +98,78 @@ function inventarioLocal(section, empresaId, sucursalId, nombreSucursal, puedeEd
   search.type = 'search';
   const status = elemento('p', catalogo, '', 'muted small');
   status.setAttribute('role', 'status');
-  const list = elemento('div', catalogo);
+  const filtros = elemento('div',catalogo,'','d-flex flex-wrap gap-2 mb-2');
+  const categoriaFiltro=elemento('select',elemento('label',filtros,'Categoría','form-label flex-fill'),'', 'form-select');
+  categoriaFiltro.add(new Option('Todas',''));
+  const estadoFiltro=elemento('select',elemento('label',filtros,'Estado','form-label flex-fill'),'', 'form-select');
+  for(const [valor,nombre] of [['','Todos'],['activo','Activo'],['inactivo','Inactivo']])estadoFiltro.add(new Option(nombre,valor));
+  const list = elemento('div', catalogo, '', 'table-responsive dan-stock-table');
+  const pie=elemento('div',catalogo,'','d-flex justify-content-between align-items-center gap-2 mt-2');
+  const anterior=elemento('button',pie,'Anterior','btn btn-outline-primary btn-sm');
+  const indicador=elemento('span',pie,'','small muted');
+  const siguiente=elemento('button',pie,'Siguiente','btn btn-outline-primary btn-sm');
+  anterior.type=siguiente.type='button';
   let productos = [];
   let loading;
-  search.oninput = mostrar;
+  let pagina=0;
+  const tamano=50;
+  const filtrar=()=>{pagina=0;mostrar();};
+  search.oninput = categoriaFiltro.onchange = estadoFiltro.onchange = filtrar;
+  anterior.onclick=()=>{pagina=Math.max(0,pagina-1);mostrar();};
+  siguiente.onclick=()=>{pagina++;mostrar();};
 
   function mostrar() {
     list.replaceChildren();
     const query = normalizarBusqueda(search.value);
-    const visible = productos.filter(row => normalizarBusqueda(row.nombre + ' ' + (row.codigo || '') + ' ' + (row.imeis || []).flatMap(p => [p.imei1,p.imei2]).join(' ')).includes(query));
-    status.textContent = visible.length ? visible.length + ' productos'
+    const visible = productos.filter(row => (!categoriaFiltro.value||row.categoria===categoriaFiltro.value) && (!estadoFiltro.value || row.activo===(estadoFiltro.value==='activo')) && normalizarBusqueda(row.nombre + ' ' + (row.codigo || '') + ' ' + (row.imeis || []).flatMap(p => [p.imei1,p.imei2]).join(' ')).includes(query));
+    pagina=Math.min(pagina,Math.max(0,Math.ceil(visible.length/tamano)-1));
+    status.textContent = visible.length ? visible.length + ' de '+productos.length+' productos'
       : productos.length ? 'No hay productos que coincidan con la búsqueda.' : 'Todavía no hay productos.';
-    for (const row of visible) {
-      const entry = elemento('article', list, '', 'border-top border-secondary py-2');
-      elemento('strong', entry, row.nombre);
-      const code = row.codigo ? row.codigo + ' · ' : '';
-      const total = row.existencias === 1 ? '1 unidad' : row.existencias + ' unidades';
-      const inactive = row.activo ? '' : ' · Inactivo';
-      elemento('p', entry, code + (row.categoria || 'Sin categoría') + ' · Mayor: ' + (row.precio_mayor_centavos == null ? '—' : monedaVenta.format(row.precio_mayor_centavos / 100)) + ' · Cliente final: ' + monedaVenta.format(row.precio_centavos / 100) + ' · ' + total + inactive, 'muted mb-1');
-      if (esCategoriaCelular(row.categoria)) {
-        const pares = row.imeis || [];
-        const pendientes = Math.max(0, row.existencias - pares.length + (row.imeis_vendidos || []).length);
-        if (pendientes) elemento('p', entry, pendientes + ' celular(es) pendientes de registrar IMEI.', 'text-warning small mb-1');
-        const imeis = elemento('details', entry, '', 'mb-2');
-        elemento('summary', imeis, 'IMEI registrados: ' + pares.length);
-        elemento('p', imeis, 'Consulta los equipos registrados y su estado de venta.', 'muted small mb-1');
-        if (!pares.length) elemento('p', imeis, 'Todavía no hay IMEI registrados.', 'muted small');
-        for (const [i, par] of pares.entries()) elemento('p', imeis, 'Equipo ' + (i+1) + ' · IMEI 1: ' + par.imei1 + ' · IMEI 2: ' + par.imei2 + ((row.imeis_vendidos || []).some(p => p.imei1 === par.imei1 && p.imei2 === par.imei2) ? ' · Vendido' : ' · Disponible'), 'small mb-1 text-break');
-      }
-      if (puedeEditar) {
-        const details = elemento('details', entry);
-        elemento('summary', details, 'Editar producto');
-        editor(details, row);
-      }
+    pie.hidden=visible.length<=tamano;
+    anterior.disabled=pagina===0;
+    siguiente.disabled=(pagina+1)*tamano>=visible.length;
+    indicador.textContent='Página '+(pagina+1)+' de '+Math.max(1,Math.ceil(visible.length/tamano));
+    if(!visible.length)return;
+    const tabla=elemento('table',list,'','table align-middle table-hover');
+    const tr=elemento('tr',elemento('thead',tabla));
+    for(const nombre of ['Código','Producto','Categoría','Mayor','Cliente final','Stock','Estado','Acciones']){
+      const th=elemento('th',tr,nombre);th.scope='col';
+    }
+    const cuerpo=elemento('tbody',tabla);
+    for (const row of visible.slice(pagina*tamano,(pagina+1)*tamano)) {
+      const entry=elemento('tr',cuerpo);
+      elemento('td',entry,row.codigo || '—','text-break');
+      const producto=elemento('td',entry,'','text-break');
+      elemento('strong',producto,row.nombre);
+      elemento('td',entry,row.categoria||'Sin categoría');
+      elemento('td',entry,row.precio_mayor_centavos == null ? '—' : monedaVenta.format(row.precio_mayor_centavos/100),'text-nowrap');
+      elemento('td',entry,monedaVenta.format(row.precio_centavos/100),'text-nowrap');
+      elemento('td',entry,String(row.existencias),row.existencias<=5?'fw-semibold text-warning-emphasis':'fw-semibold');
+      const estado=elemento('td',entry);
+      elemento('span',estado,row.activo?'Activo':'Inactivo',row.activo?'badge text-bg-success':'badge text-bg-secondary');
+      const acciones=elemento('td',entry,'','text-nowrap');
+      const celular=esCategoriaCelular(row.categoria);
+      if(!celular&&!puedeEditar){acciones.textContent='—';continue;}
+      const detalles=elemento('tr',cuerpo);detalles.hidden=true;
+      const contenedor=elemento('td',detalles);contenedor.colSpan=8;
+      const boton=elemento('button',acciones,puedeEditar?'Ver / editar':'Ver IMEI','btn btn-outline-primary btn-sm');
+      boton.type='button';boton.setAttribute('aria-expanded','false');
+      let creado=false;
+      boton.onclick=()=>{
+        detalles.hidden=!detalles.hidden;boton.setAttribute('aria-expanded',String(!detalles.hidden));
+        if(detalles.hidden||creado)return;creado=true;
+        if(celular){
+          const pares=row.imeis||[];
+          const vendidos=new Set((row.imeis_vendidos||[]).map(p=>p.imei1+'|'+p.imei2));
+          const pendientes=Math.max(0,row.existencias-pares.length+vendidos.size);
+          if(pendientes)elemento('p',contenedor,pendientes+' celular(es) pendientes de registrar IMEI.','text-warning-emphasis small mb-1');
+          const imeis=elemento('details',contenedor,'','mb-2');
+          elemento('summary',imeis,'IMEI registrados: '+pares.length);
+          if(!pares.length)elemento('p',imeis,'Todavía no hay IMEI registrados.','muted small');
+          for(const [i,par] of pares.entries())elemento('p',imeis,'Equipo '+(i+1)+' · IMEI 1: '+par.imei1+' · IMEI 2: '+par.imei2+(vendidos.has(par.imei1+'|'+par.imei2)?' · Vendido':' · Disponible'),'small mb-1 text-break');
+        }
+        if(puedeEditar)editor(contenedor,row);
+      };
     }
   }
 
@@ -143,6 +183,9 @@ function inventarioLocal(section, empresaId, sucursalId, nombreSucursal, puedeEd
       const select = alta.querySelector('select[name="categoria"]');
       if (select) { llenarCategorias(select, select.value); select.dispatchEvent(new Event('change')); }
       productos = rows;
+      const valor=categoriaFiltro.value;
+      categoriaFiltro.replaceChildren(new Option('Todas',''),...[...new Set(rows.map(r=>r.categoria).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es')).map(n=>new Option(n,n)));
+      categoriaFiltro.value=[...categoriaFiltro.options].some(o=>o.value===valor)?valor:'';
       mostrar();
     }).catch(() => {
       status.textContent = 'No se pudo cargar el inventario. Pulsa Actualizar inventario para reintentar.';
