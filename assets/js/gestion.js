@@ -260,7 +260,6 @@ async function abrirGestion(user) {
     if (next === 'licenciaEmpresa' && memberships.get(selector.value)?.rol !== 'administrador') return;
     panel = next;
     if (next === 'altaProducto' || next === 'inventario') $('#menuInventarioAdmin').open = true;
-    $('#existenciasMenu').setAttribute('aria-current', next === 'inventario' ? 'page' : 'false');
     recordarVista();
     for (const button of navButtons) {
       if (button.dataset.panel === (panel === 'editor' ? 'licencias' : panel)) button.setAttribute('aria-current', 'page');
@@ -275,7 +274,6 @@ async function abrirGestion(user) {
   }
 
   for (const button of navButtons) button.onclick = () => seleccionarPanel(button.dataset.panel);
-  $('#existenciasMenu').onclick = () => seleccionarPanel('inventario');
   menu.onclick = () => abrirMenu(menu.getAttribute('aria-expanded') === 'false');
   backdrop.onclick = () => abrirMenu(false, true);
   document.addEventListener('keydown', event => {
@@ -412,9 +410,10 @@ async function abrirGestion(user) {
     status.textContent = '';
     const empresa = empresas.find(row => row.id === selector.value);
     const gestionaCuentas = isSuper || memberships.get(empresa?.id)?.rol === 'administrador';
-    $('#menuInventarioAdmin').hidden = !gestionaCuentas;
+    $('#menuInventarioAdmin').hidden = !empresa && !gestionaCuentas;
+    sidebar.querySelector('[data-panel="altaProducto"]').hidden = !gestionaCuentas;
     sidebar.querySelector('[data-panel="usuarios"]').hidden = !gestionaCuentas;
-    sidebar.querySelector('[data-panel="inventario"]').hidden = !empresa || gestionaCuentas;
+    sidebar.querySelector('[data-panel="inventario"]').hidden = false;
     sidebar.querySelector('[data-panel="sucursales"]').hidden = !gestionaCuentas;
     sidebar.querySelector('[data-panel="administradas"]').hidden = !gestionaCuentas;
     if (!gestionaCuentas && ['usuarios', 'sucursales', 'altaProducto', 'administradas'].includes(panel)) seleccionarPanel('empresas', false);
