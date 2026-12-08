@@ -55,17 +55,14 @@ body[data-page="dashboard"] { --dan-topbar: 3rem; }
 .dan-topbar { padding-block: 0; }
 .dan-topbar .brand { font-size: 1rem !important; }
 
-.conteo-caja { width: min(54rem, 96vw); max-height: 90dvh; overflow: auto; border: 1px solid var(--linea); border-radius: 12px; padding: clamp(12px, 2vw, 24px); color: var(--dan-text); background: white; }
+.conteo-caja { border: 1px solid var(--linea); border-radius: 12px; color: var(--dan-text); background: white; }
 .conteo-caja::backdrop { background: #18293f88; }
-.conteo-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1rem; align-items: start; }
+.conteo-grid { display: grid; align-items: start; }
 .conteo-grid thead th { background: #194580; color: white; }
 .conteo-grid input { width: 100%; max-width: 8rem; }
 .conteo-grid td:last-child { text-align: end; font-variant-numeric: tabular-nums; }
-@media (max-width: 650px) { .conteo-grid { grid-template-columns: 1fr; } }
 
-body:not(.dan-superadmin):has([data-panel="caja"][aria-current="page"]) #gestion > :is(#busquedaEmpresa, label[for="empresaActual"], #empresaActual) {
-  display: none;
-}
+/* Los selectores de empresa se ocultan mediante el estado real de la sesión. */
 
 
 
@@ -186,3 +183,10 @@ body[data-page="dashboard"] .dan-sidebar {
   color: #fff;
 }
 #menuSucursales > button .dan-nav-label { font-size: .9rem; }
+
+.dan-stock-table th { background:var(--acento);color:#fff;white-space:nowrap; }
+.dan-stock-table td,.dan-stock-table th { padding:.55rem .65rem;vertical-align:middle; }
+.dan-stock-table .btn { min-height:34px; }
+.dan-stock-table td[colspan] { background:#f7faff;padding:1rem; }
+.dan-stock-table td:nth-child(2) { min-width:150px; }
+.dan-sidebar details > button .dan-nav-label { font-size:.9rem; }
