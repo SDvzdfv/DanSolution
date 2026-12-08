@@ -91,9 +91,14 @@
 .venta-resultados { grid-column: 1/-1; min-width: 0; }
 .venta-resultados:empty { display: none; }
 @media(min-width:801px) {
-  .venta-columnas,.venta-fila { grid-template-columns:minmax(100px,1.2fr) minmax(130px,2.5fr) minmax(65px,.8fr) 1fr 1fr 65px; }
+  .venta-columnas,.venta-fila { grid-template-columns:clamp(62px,7vw,96px) minmax(130px,3fr) minmax(65px,.8fr) 1fr 1fr 65px; }
 }
 @media(max-width:800px) {
   .venta-fila .venta-codigo { grid-column:1; grid-row:1; }
   .venta-fila .venta-buscador { grid-column:2/-1; grid-row:1; }
+}
+
+.venta-codigo input { padding-inline: 6px; }
+@media(max-width:800px) {
+  .venta-fila .venta-codigo { max-width: 88px; }
 }
