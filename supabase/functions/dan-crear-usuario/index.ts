@@ -55,6 +55,9 @@ Deno.serve(async (request) => {
         !["demo","cliente"].includes(empresa.tipo) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254)
       return reply(400, { message: "Revisa los datos de la empresa y el correo." });
     const admin = createClient(url, adminKey, { auth });
+    const existing = await session.from("empresas").select("id").eq("ruc", empresa.ruc).maybeSingle();
+    if (existing.error) return reply(503, { message: "No se pudo verificar el RUC. Inténtalo de nuevo." });
+    if (existing.data) return reply(409, { message: "Ya existe una empresa con ese RUC. Selecciónala en Empresas para agregar al administrador." });
     const password = generarClave();
     const ticket = await preparar(null, empresa, "administrador");
     const account = await admin.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: ticket ? { dan_alta: ticket } : {}, app_metadata: { dan_clave_temporal: true } });
