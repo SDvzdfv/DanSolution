@@ -131,7 +131,7 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
 
     const normalizar = texto => String(texto ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 
-    function coincidenciasProducto(catalogo, texto) {
+    function coincidenciasProducto(catalogo, texto, soloCodigo = false) {
       const consulta = normalizar(texto);
       if (!consulta) return [];
       const palabras = consulta.split(/\s+/);
@@ -140,6 +140,7 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
         const nombre = normalizar(item.nombre);
         if (codigo && codigo === consulta) return 0;
         if (codigo && codigo.startsWith(consulta)) return 1;
+        if (soloCodigo) return codigo.includes(consulta) ? 3 : 4;
         if (nombre === consulta) return 2;
         if (palabras.every(p => nombre.includes(p) || codigo.includes(p))) return 3;
         return 4;
@@ -149,11 +150,12 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
     }
 
     function buscarProducto(line) {
-      const { product, resultados } = line;
+      const { product, codigo, resultados } = line;
       resultados.replaceChildren();
-      const consulta = normalizar(product.value);
+      const porCodigo = line.campoBusqueda === 'codigo';
+      const consulta = normalizar(porCodigo ? codigo.value : product.value);
       if (!consulta || line.productoId) return;
-      const encontrados = coincidenciasProducto(products.values(), consulta);
+      const encontrados = coincidenciasProducto(products.values(), consulta, porCodigo);
       const exactos = encontrados.filter(item => item.codigo && normalizar(item.codigo) === consulta);
       if (!encontrados.length) elemento('small', resultados, 'Sin coincidencias.');
       for (const item of encontrados.slice(0, 8)) {
@@ -165,6 +167,7 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
           line.productoId = item.id;
           line.imeis = [];
           product.value = item.nombre;
+          codigo.value = item.codigo || '';
           resultados.replaceChildren();
           actualizarTotal();
           if (esCategoriaCelular(item.categoria)) seleccionarImeis(line);
@@ -188,8 +191,8 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
           .map(product => [product.id, product]));
         for (const line of lines) {
           const seleccionado = products.get(line.productoId);
-          if (seleccionado) line.product.value = seleccionado.nombre;
-          else { line.productoId = null; line.imeis = []; }
+          if (seleccionado) { line.product.value = seleccionado.nombre; line.codigo.value = seleccionado.codigo || ''; }
+          else { if (line.productoId) { line.codigo.value = ''; line.product.value = ''; } line.productoId = null; line.imeis = []; }
           if (seleccionado) line.imeis = line.imeis.filter(p => disponibles(seleccionado).some(q => claveImei(q) === claveImei(p)));
           buscarProducto(line);
         }
@@ -288,7 +291,6 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
         line.imeiButton.hidden = !producto || !esCategoriaCelular(producto.categoria);
         line.imeiButton.textContent = line.imeis.length === cantidad ? '✓ IMEI guardados (' + line.imeis.length + ')' : 'Seleccionar IMEI (' + line.imeis.length + '/' + cantidad + ')';
         line.imeiButton.disabled = saving || refreshing;
-        line.codigo.textContent = producto?.codigo || '—';
         line.unitario.textContent = monedaVenta.format((precio_centavos || 0) / 100);
         line.importe.textContent = monedaVenta.format(parcial / 100);
         return sum + parcial;
@@ -307,13 +309,16 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
         elemento('small', cell, nombre);
         return elemento('span', cell);
       }
-      const codigo = dato('Código');
+      const codigoWrap = elemento('div', group, '', 'venta-codigo');
+      const codigo = control(codigoWrap, 'Código del producto', 'input');
+      codigo.type = 'text';
+      codigo.placeholder = 'Código';
+      codigo.autocomplete = 'off';
+      codigo.spellcheck = false;
       const buscador = elemento('div', group, '', 'venta-buscador');
-      const product = control(buscador, 'Buscar por nombre o código', 'input');
-      product.placeholder = 'Nombre o código del producto';
+      const product = control(buscador, 'Detalle del producto', 'input');
+      product.placeholder = 'Nombre del producto';
       product.autocomplete = 'off';
-      const resultados = elemento('div', buscador);
-      resultados.setAttribute('aria-label', 'Coincidencias de productos');
       product.required = true;
 
       const quantity = control(group, 'Cantidad', 'input');
@@ -328,15 +333,21 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
       remove.type = 'button';
       const imeiButton = elemento('button', buscador, 'Seleccionar IMEI', 'btn btn-outline-primary btn-sm mt-1');
       imeiButton.type = 'button'; imeiButton.hidden = true;
-      const line = { product, productoId: null, resultados, quantity, remove, codigo, unitario, importe, imeis: [], imeiButton };
+      const resultados = elemento('div', group, '', 'venta-resultados');
+      resultados.setAttribute('aria-label', 'Coincidencias de productos');
+      const line = { product, productoId: null, resultados, quantity, remove, codigo, unitario, importe, imeis: [], imeiButton, campoBusqueda: 'detalle' };
       imeiButton.onclick = () => seleccionarImeis(line);
       quantity.oninput = () => { if (line.imeis.length !== Number(quantity.value)) line.imeis = []; actualizarTotal(); };
-      product.oninput = () => {
-        line.productoId = null;
-        line.imeis = [];
-        buscarProducto(line);
-      };
-      product.onkeydown = event => {
+      for (const [campo, input, otro] of [['detalle', product, codigo], ['codigo', codigo, product]]) {
+        input.oninput = () => {
+          line.productoId = null;
+          line.imeis = [];
+          line.campoBusqueda = campo;
+          otro.value = '';
+          buscarProducto(line);
+        };
+      }
+      const navegarResultados = event => {
         if (event.key === 'Enter' || event.key === 'ArrowDown') {
           event.preventDefault();
           const first = resultados.querySelector('button');
@@ -346,6 +357,7 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
           else first?.focus();
         }
       };
+      codigo.onkeydown = product.onkeydown = navegarResultados;
       lines.push(line);
       remove.onclick = () => {
         if (lines.length === 1) return;
@@ -356,12 +368,12 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
       };
       group.addEventListener('input', actualizarTotal);
       actualizarTotal();
-      if (focus) product.focus();
+      if (focus) codigo.focus();
     }
 
     nuevaLinea();
     add.onclick = () => nuevaLinea(true);
-    branch.onchange = () => { for (const line of lines) { line.productoId = null; line.imeis = []; } products.clear(); actualizarProductos(); };
+    branch.onchange = () => { for (const line of lines) { line.productoId = null; line.imeis = []; line.codigo.value = ''; line.product.value = ''; line.resultados.replaceChildren(); } products.clear(); actualizarProductos(); };
     form.onsubmit = async event => {
       event.preventDefault();
       if (saving || refreshing) return;
