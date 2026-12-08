@@ -111,7 +111,7 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
     const tabla = elemento('div', form, '', 'venta-detalle');
     const cabecera = elemento('div', tabla, '', 'venta-columnas');
     cabecera.setAttribute('aria-hidden', 'true');
-    for (const nombre of ['Código', 'Detalle', 'Cantidad', 'V. unitario', 'Importe', '']) elemento('span', cabecera, nombre);
+    for (const nombre of ['Código', 'Detalle', 'Cantidad', 'V. unitario', 'Importe', 'Acciones']) elemento('span', cabecera, nombre);
     const list = elemento('div', tabla);
     const add = elemento('button', tabla, '+ Agregar producto', 'btn btn-sm btn-outline-primary');
     add.type = 'button';
@@ -152,12 +152,13 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
     function elegirProducto(line, item, enfocar = true) {
       line.productoId = item.id;
       line.imeis = [];
+      line.cantidadConfirmada = null;
+      line.unitario.value = (item.precio_centavos / 100).toFixed(2);
       line.product.value = item.nombre;
       line.codigo.value = item.codigo || '';
       line.resultados.replaceChildren();
       actualizarTotal();
-      if (esCategoriaCelular(item.categoria)) seleccionarImeis(line);
-      else if (enfocar) line.quantity.focus();
+      if (enfocar) { line.quantity.focus(); line.quantity.select(); }
     }
 
     function confirmarCodigo(line, enfocar = true) {
@@ -206,7 +207,8 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
         for (const line of lines) {
           const seleccionado = products.get(line.productoId);
           if (seleccionado) { line.product.value = seleccionado.nombre; line.codigo.value = seleccionado.codigo || ''; }
-          else { if (line.productoId) { line.codigo.value = ''; line.product.value = ''; } line.productoId = null; line.imeis = []; }
+          else { if (line.productoId) { line.codigo.value = ''; line.product.value = ''; } line.productoId = null; line.imeis = []; line.cantidadConfirmada = null; line.unitario.value = ''; }
+          if (seleccionado && Number(line.quantity.value) > seleccionado.existencias) line.cantidadConfirmada = null;
           if (seleccionado) line.imeis = line.imeis.filter(p => disponibles(seleccionado).some(q => claveImei(q) === claveImei(p)));
           buscarProducto(line);
         }
@@ -229,10 +231,34 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
       const vendidos = new Set((item.imeis_vendidos || []).map(claveImei));
       return (item.imeis || []).filter(p => !vendidos.has(claveImei(p)));
     }
+    function verificarCantidad(line, enfocar = true) {
+      const producto = products.get(line.productoId);
+      const cantidad = Number(line.quantity.value);
+      const otras = lines.filter(l => l !== line && l.productoId === line.productoId).reduce((s,l) => s + (Number(l.quantity.value) || 0),0);
+      if (!producto || !Number.isInteger(cantidad) || cantidad < 1 || cantidad > 100000 || cantidad + otras > producto.existencias) {
+        line.cantidadConfirmada = null;
+        const aviso = producto ? 'Cantidad inválida o superior al stock disponible de ' + producto.nombre + '.' : 'Selecciona un producto primero.';
+        status.textContent = aviso;
+        msg(aviso, 'warning');
+        actualizarTotal();
+        line.quantity.focus();
+        return false;
+      }
+      line.cantidadConfirmada = cantidad;
+      status.textContent = '';
+      actualizarTotal();
+      if (enfocar) { line.unitario.focus(); line.unitario.select(); }
+      return true;
+    }
+
     function seleccionarImeis(line) {
       const item = products.get(line.productoId);
       if (!item || !esCategoriaCelular(item.categoria) || saving) return;
       const cantidad = Number(line.quantity.value);
+      if (line.cantidadConfirmada !== cantidad) {
+        status.textContent = 'Verifica la cantidad antes de seleccionar los IMEI.';
+        return;
+      }
       if (!Number.isInteger(cantidad) || cantidad < 1 || cantidad > item.existencias) {
         status.textContent = 'Ingresa una cantidad válida antes de seleccionar IMEI.';
         return;
@@ -292,7 +318,7 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
       return {
         producto_id: item?.id,
         cantidad: Number(line.quantity.value),
-        precio_centavos: item?.precio_centavos,
+        precio_centavos: item ? precioEnCentavos(line.unitario.value) : null,
         ...(item && esCategoriaCelular(item.categoria) ? { imeis: line.imeis } : {})
       };
     }
@@ -302,10 +328,15 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
         const { cantidad, precio_centavos } = valoresLinea(line);
         const parcial = (Number.isInteger(cantidad) && cantidad >= 1 && cantidad <= 100000 ? cantidad * (precio_centavos || 0) : 0);
         const producto = products.get(line.productoId);
+        const confirmado = Boolean(producto && line.cantidadConfirmada === cantidad && Number.isInteger(cantidad) && cantidad >= 1 && cantidad <= producto.existencias);
+        line.confirmar.disabled = saving || refreshing || !producto;
+        line.confirmar.textContent = confirmado ? '✓' : 'Verificar';
+        line.confirmar.className = confirmado ? 'btn btn-sm btn-outline-success' : 'btn btn-sm btn-outline-primary';
+        line.confirmar.setAttribute('aria-label', confirmado ? 'Cantidad verificada' : 'Verificar cantidad');
+        line.unitario.readOnly = !confirmado || saving || refreshing;
         line.imeiButton.hidden = !producto || !esCategoriaCelular(producto.categoria);
-        line.imeiButton.textContent = line.imeis.length === cantidad ? '✓ IMEI guardados (' + line.imeis.length + ')' : 'Seleccionar IMEI (' + line.imeis.length + '/' + cantidad + ')';
-        line.imeiButton.disabled = saving || refreshing;
-        line.unitario.textContent = monedaVenta.format((precio_centavos || 0) / 100);
+        line.imeiButton.textContent = line.imeis.length === cantidad && confirmado ? '✓ IMEI (' + line.imeis.length + '/' + cantidad + ')' : 'Seleccionar IMEI';
+        line.imeiButton.disabled = saving || refreshing || !confirmado;
         line.importe.textContent = monedaVenta.format(parcial / 100);
         return sum + parcial;
       }, 0);
@@ -335,27 +366,45 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
       product.autocomplete = 'off';
       product.required = true;
 
-      const quantity = control(group, 'Cantidad', 'input');
+      const cantidadWrap = elemento('div', group, '', 'venta-cantidad');
+      const quantity = control(cantidadWrap, 'Cantidad', 'input');
       quantity.type = 'number';
       quantity.min = 1;
       quantity.max = 100000;
       quantity.value = 1;
       quantity.required = true;
-      const unitario = dato('V. unitario');
+      const confirmar = elemento('button', cantidadWrap, 'Verificar', 'btn btn-sm btn-outline-primary');
+      confirmar.type = 'button';
+      const precioWrap = elemento('div', group, '', 'venta-precio');
+      const unitario = control(precioWrap, 'V. unitario (USD)', 'input');
+      unitario.type = 'text';
+      unitario.inputMode = 'decimal';
+      unitario.placeholder = '0.00';
+      unitario.readOnly = true;
       const importe = dato('Importe');
-      const remove = elemento('button', group, 'Quitar', 'btn btn-sm btn-outline-secondary');
-      remove.type = 'button';
-      const imeiButton = elemento('button', buscador, 'Seleccionar IMEI', 'btn btn-outline-primary btn-sm mt-1');
+      const acciones = elemento('div', group, '', 'venta-acciones');
+      const imeiButton = elemento('button', acciones, 'Seleccionar IMEI', 'btn btn-outline-primary btn-sm');
       imeiButton.type = 'button'; imeiButton.hidden = true;
+      const remove = elemento('button', acciones, 'Quitar', 'btn btn-sm btn-outline-secondary');
+      remove.type = 'button';
       const resultados = elemento('div', group, '', 'venta-resultados');
       resultados.setAttribute('aria-label', 'Coincidencias de productos');
-      const line = { product, productoId: null, resultados, quantity, remove, codigo, unitario, importe, imeis: [], imeiButton, campoBusqueda: 'detalle' };
+      const line = { product, productoId: null, resultados, quantity, remove, codigo, unitario, importe, imeis: [], imeiButton, confirmar, cantidadConfirmada: null, campoBusqueda: 'detalle' };
       imeiButton.onclick = () => seleccionarImeis(line);
-      quantity.oninput = () => { if (line.imeis.length !== Number(quantity.value)) line.imeis = []; actualizarTotal(); };
+      confirmar.onclick = () => verificarCantidad(line);
+      quantity.oninput = () => { line.cantidadConfirmada = null; line.imeis = []; actualizarTotal(); };
+      quantity.onkeydown = event => { if (event.key === 'Enter') { event.preventDefault(); verificarCantidad(line); } };
+      unitario.oninput = actualizarTotal;
+      unitario.onchange = () => { const cents = precioEnCentavos(unitario.value); if (cents !== null) unitario.value = (cents / 100).toFixed(2); };
+      unitario.onkeydown = event => {
+        if (event.key === 'Enter') { event.preventDefault(); if (!imeiButton.hidden) imeiButton.focus(); else add.focus(); }
+      };
       for (const [campo, input, otro] of [['detalle', product, codigo], ['codigo', codigo, product]]) {
         input.oninput = () => {
           line.productoId = null;
           line.imeis = [];
+          line.cantidadConfirmada = null;
+          line.unitario.value = '';
           line.campoBusqueda = campo;
           otro.value = '';
           buscarProducto(line);
@@ -393,14 +442,14 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
 
     nuevaLinea();
     add.onclick = () => nuevaLinea(true);
-    branch.onchange = () => { for (const line of lines) { line.productoId = null; line.imeis = []; line.codigo.value = ''; line.product.value = ''; line.resultados.replaceChildren(); } products.clear(); actualizarProductos(); };
+    branch.onchange = () => { for (const line of lines) { line.productoId = null; line.imeis = []; line.cantidadConfirmada = null; line.unitario.value = ''; line.codigo.value = ''; line.product.value = ''; line.resultados.replaceChildren(); } products.clear(); actualizarProductos(); };
     form.onsubmit = async event => {
       event.preventDefault();
       if (saving || refreshing) return;
       const items = lines.map(valoresLinea);
       const cantidades = new Map();
       const imeisUsados = new Set();
-      for (const [index, { producto_id, cantidad, imeis }] of items.entries()) {
+      for (const [index, { producto_id, cantidad, precio_centavos, imeis }] of items.entries()) {
         if (!producto_id || !Number.isInteger(cantidad) || cantidad < 1 || cantidad > 100000) {
           status.textContent = 'Selecciona un producto e ingresa una cantidad válida en cada línea.';
           return;
@@ -411,6 +460,18 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
           return;
         }
         const producto = products.get(producto_id);
+        if (lines[index].cantidadConfirmada !== cantidad) {
+          status.textContent = 'Verifica la cantidad de ' + producto.nombre + ' antes de guardar.';
+          msg(status.textContent, 'warning');
+          lines[index].confirmar.focus();
+          return;
+        }
+        if (precio_centavos === null || !Number.isInteger(precio_centavos) || precio_centavos < 1) {
+          status.textContent = 'Ingresa un precio unitario válido para ' + producto.nombre + '.';
+          msg(status.textContent, 'warning');
+          lines[index].unitario.focus();
+          return;
+        }
         if (esCategoriaCelular(producto.categoria)) {
           const opciones = new Set(disponibles(producto).map(claveImei));
           if (!imeis || imeis.length !== cantidad || imeis.some(p=>!opciones.has(claveImei(p)) || imeisUsados.has(claveImei(p))) || new Set(imeis.map(claveImei)).size !== cantidad) {
