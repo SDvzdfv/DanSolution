@@ -179,3 +179,10 @@ body[data-page="dashboard"] .dan-sidebar {
   border-radius:5px;
 }
 @media(max-width:600px) { .pdf-cierre-caja iframe { height:65dvh; } }
+
+/* Submenú de sucursales, coherente con la navegación de inventario. */
+#menuSucursales[open] > summary:has(~ [aria-current="page"]) {
+  background: #203e5d;
+  color: #fff;
+}
+#menuSucursales > button .dan-nav-label { font-size: .9rem; }
