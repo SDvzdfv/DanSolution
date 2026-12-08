@@ -22,9 +22,11 @@
     </div>
     <nav aria-label="Módulos">
       <button type="button" class="dan-nav-item" data-panel="inicio" aria-current="page"><span class="dan-nav-icon" aria-hidden="true">⌂</span><span class="dan-nav-label">Inicio</span></button>
-      <button type="button" class="dan-nav-item" data-panel="empresas" hidden>
-        <span class="dan-nav-icon" aria-hidden="true">▦</span><span class="dan-nav-label">Empresas</span>
-      </button>
+      <details id="menuEmpresas" hidden>
+        <summary class="dan-nav-item" aria-label="Opciones de empresas"><span class="dan-nav-icon" aria-hidden="true">▦</span><span class="dan-nav-label">Empresas ▾</span></summary>
+        <button type="button" class="dan-nav-item" data-panel="altaEmpresaPanel"><span class="dan-nav-icon" aria-hidden="true">＋</span><span class="dan-nav-label">Registrar empresa</span></button>
+        <button type="button" class="dan-nav-item" data-panel="empresas"><span class="dan-nav-icon" aria-hidden="true">›</span><span class="dan-nav-label">Consultar empresas</span></button>
+      </details>
       <button type="button" class="dan-nav-item" data-panel="licencias" hidden>
         <span class="dan-nav-icon" aria-hidden="true">◷</span><span class="dan-nav-label">Licencias de clientes</span>
       </button>
@@ -35,6 +37,7 @@
         <summary class="dan-nav-item" aria-label="Opciones de inventario"><span class="dan-nav-icon" aria-hidden="true">▣</span><span class="dan-nav-label">Inventario ▾</span></summary>
         <button type="button" class="dan-nav-item" data-panel="altaProducto" hidden><span class="dan-nav-icon" aria-hidden="true">＋</span><span class="dan-nav-label">Agregar producto</span></button>
         <button type="button" class="dan-nav-item" data-panel="inventario"><span class="dan-nav-icon" aria-hidden="true">›</span><span class="dan-nav-label">Stock</span></button>
+        <button type="button" class="dan-nav-item" data-panel="categorias" hidden><span class="dan-nav-icon" aria-hidden="true">›</span><span class="dan-nav-label">Categorías</span></button>
       </details>
       <details id="menuVentas">
         <summary class="dan-nav-item" aria-label="Opciones de ventas"><span class="dan-nav-icon" aria-hidden="true">＄</span><span class="dan-nav-label">Ventas ▾</span></summary>
@@ -46,10 +49,7 @@
         <button type="button" class="dan-nav-item" data-panel="caja" hidden><span class="dan-nav-icon" aria-hidden="true">›</span><span class="dan-nav-label">Supervisión de cajas</span></button>
         <button type="button" class="dan-nav-item" data-panel="miCaja"><span class="dan-nav-icon" aria-hidden="true">›</span><span class="dan-nav-label">Mi caja</span></button>
       </details>
-      <details id="menuReportes">
-        <summary class="dan-nav-item" aria-label="Opciones de reportes"><span class="dan-nav-icon" aria-hidden="true">▤</span><span class="dan-nav-label">Reportes ▾</span></summary>
-        <button type="button" class="dan-nav-item" data-panel="reportes"><span class="dan-nav-icon" aria-hidden="true">›</span><span class="dan-nav-label">Resumen de ventas</span></button>
-      </details>
+      <button type="button" class="dan-nav-item" data-panel="reportes"><span class="dan-nav-icon" aria-hidden="true">▤</span><span class="dan-nav-label">Reportes de ventas</span></button>
       <details id="menuSucursales" hidden>
         <summary class="dan-nav-item" aria-label="Opciones de mis sucursales"><span class="dan-nav-icon" aria-hidden="true">⌘</span><span class="dan-nav-label">Mis sucursales ▾</span></summary>
         <button type="button" class="dan-nav-item" data-panel="altaSucursal"><span class="dan-nav-icon" aria-hidden="true">＋</span><span class="dan-nav-label">Agregar sucursal</span></button>
@@ -59,9 +59,11 @@
       <button type="button" class="dan-nav-item" data-panel="administradas" hidden>
         <span class="dan-nav-icon" aria-hidden="true">▤</span><span class="dan-nav-label">Otros negocios</span>
       </button>
-      <button type="button" class="dan-nav-item" data-panel="usuarios" hidden>
-        <span class="dan-nav-icon" aria-hidden="true">♙</span><span class="dan-nav-label">Usuarios</span>
-      </button>
+      <details id="menuUsuarios" hidden>
+        <summary class="dan-nav-item" aria-label="Opciones de usuarios"><span class="dan-nav-icon" aria-hidden="true">♙</span><span class="dan-nav-label">Usuarios ▾</span></summary>
+        <button type="button" class="dan-nav-item" data-panel="altaUsuario"><span class="dan-nav-icon" aria-hidden="true">＋</span><span class="dan-nav-label">Crear cuenta</span></button>
+        <button type="button" class="dan-nav-item" data-panel="usuarios"><span class="dan-nav-icon" aria-hidden="true">›</span><span class="dan-nav-label">Consultar usuarios</span></button>
+      </details>
       <button type="button" class="dan-nav-item" data-panel="actividad" hidden>
         <span class="dan-nav-icon" aria-hidden="true">≡</span><span class="dan-nav-label">Actividad</span>
       </button>
