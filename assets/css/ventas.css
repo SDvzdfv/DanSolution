@@ -24,20 +24,20 @@ body[data-panel-activo="ventas"] #estadoLicencia{margin-bottom:4px;font-size:.85
 .venta-columnas{display:none;}
 .venta-fila{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"codigo codigo" "detalle detalle" "resultados resultados" "cantidad cantidad" "precio importe" "acciones acciones";align-items:end;gap:8px;border:1px solid #ccd6e2;border-radius:10px;background:#f8fafc;padding:10px;margin:0 0 10px;min-width:0;max-width:100%;}
 .venta-fila>div{min-width:0;max-width:100%;}
-.venta-codigo{grid-area:codigo;display:flex;gap:8px;align-items:end;}
-.venta-codigo label{flex:1;min-width:0;}
-.venta-buscar-codigo{flex:0 0 auto;}
+.venta-codigo{grid-area:codigo;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end;}
+.venta-codigo label{min-width:0;width:100%;overflow-wrap:normal;}
+.venta-hoja .venta-codigo>.venta-buscar-codigo{width:auto;min-width:76px;max-width:100%;white-space:nowrap;}
 .venta-buscador{grid-area:detalle;}
 .venta-resultados{grid-area:resultados;min-width:0;}
 .venta-resultados:empty{display:none;}
-.venta-cantidad{grid-area:cantidad;display:flex;gap:8px;align-items:end;}
-.venta-cantidad label{flex:1;min-width:0;}
-.venta-cantidad button{flex:0 0 auto;min-width:96px;}
+.venta-cantidad{grid-area:cantidad;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end;}
+.venta-cantidad label,.venta-precio label,.venta-buscador label{width:100%;min-width:0;overflow-wrap:normal;}
+.venta-hoja .venta-cantidad>button{width:auto;min-width:88px;white-space:nowrap;}
 .venta-precio{grid-area:precio;}
 .venta-celda{grid-area:importe;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;font-weight:650;align-self:end;padding:8px 0;}
 .venta-celda small{display:block;color:#465c74;font-weight:400;font-size:.8rem;}
 .venta-acciones{grid-area:acciones;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;}
-.venta-acciones button{flex:1 1 auto;}
+.venta-acciones button{flex:1 1 auto;width:auto;}
 .venta-hoja .btn{font-size:.88rem;min-height:44px;white-space:normal;padding:8px 10px;}
 .venta-fila:not(.venta-seleccionada) :is(.venta-cantidad,.venta-precio,.venta-celda,.venta-acciones){display:none;}
 .venta-fila:not(.venta-seleccionada):not(.venta-vacia) .venta-acciones{display:flex;}
@@ -57,13 +57,18 @@ body[data-panel-activo="ventas"] #estadoLicencia{margin-bottom:4px;font-size:.85
 .dan-imei-acciones button{flex:1;min-height:44px;}
 @media(max-width:420px){
   .venta-datos,.venta-datos:has(label[hidden]){grid-template-columns:1fr;}
-  .venta-hoja{padding:9px;}
+  .venta-hoja{padding:10px;}
+  .venta-fila{padding:10px;}
+  .venta-encabezado h2{font-size:1.12rem;}
+  .venta-encabezado time{font-size:.75rem;}
+  .venta-pie{gap:6px;}
 }
 @media(min-width:600px){
   .venta-datos{grid-template-columns:2fr 1fr 1fr;}
   .venta-datos:has(label[hidden]){grid-template-columns:2fr 1fr;}
   .venta-datos label:first-child{grid-column:auto;}
   .venta-fila{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);grid-template-areas:"codigo detalle" "resultados resultados" "cantidad precio" "acciones importe";}
+  .venta-codigo label{white-space:normal;}
   .venta-fila:not(.venta-seleccionada){grid-template-areas:"codigo detalle" "resultados resultados" "acciones acciones";}
   .venta-pie button{width:auto;min-width:150px;}
   .venta-acciones{justify-content:flex-start;}
@@ -80,16 +85,20 @@ body[data-panel-activo="ventas"] #estadoLicencia{margin-bottom:4px;font-size:.85
   .venta-columnas{grid-template-areas:none;background:var(--azul);color:white;border-radius:4px;font-size:.82rem;}
   .venta-fila{border:0;border-bottom:1px solid #dae1e9;border-radius:0;background:white;margin-bottom:6px;}
   .venta-fila.venta-vacia{border-style:solid;}
-  .venta-fila:not(.venta-seleccionada) :is(.venta-cantidad,.venta-precio,.venta-celda,.venta-acciones){display:flex;}
+  .venta-fila:not(.venta-seleccionada) .venta-cantidad{display:grid;}
+  .venta-fila:not(.venta-seleccionada) .venta-precio{display:block;}
   .venta-fila:not(.venta-seleccionada) .venta-acciones{display:flex;}
-  .venta-fila label{font-size:0;}
+  .venta-fila label{font-size:0;line-height:0;}
+  .venta-fila label :is(input,select){line-height:1.4;}
   .venta-fila label :is(select,input){font-size:.95rem;margin:0!important;min-height:36px;padding:5px 6px;}
-  .venta-buscar-codigo{display:none;}
+  .venta-codigo{grid-template-columns:minmax(0,1fr);}
+  .venta-hoja .venta-codigo>.venta-buscar-codigo{display:none;}
+  .venta-cantidad{grid-template-columns:minmax(0,1fr) auto;gap:4px;}
+  .venta-hoja .venta-cantidad>button{min-width:0;width:auto;padding-inline:6px;}
   .venta-celda{display:block!important;padding:0;}
   .venta-celda small{display:none;}
   .venta-acciones{justify-content:flex-end;}
   .venta-acciones button{flex:0 1 auto;}
-  .venta-cantidad button{min-width:0;}
   .venta-hoja .btn{min-height:36px;font-size:.8rem;padding:4px 8px;}
   .venta-pie{position:static;box-shadow:none;padding:5px 0 0;}
   .venta-pie button{min-height:44px;font-size:.95rem;}
