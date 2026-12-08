@@ -278,7 +278,7 @@ async function abrirConteoCaja(parent, turno, usd, recargar, opciones = {}) {
   const pagos = elemento('section', resumen);
   const aviso = elemento('p', form, '', 'mt-2');
   aviso.setAttribute('role', 'status');
-  const acciones = elemento('div', form, '', 'd-flex gap-2 justify-content-end');
+  const acciones = elemento('div', form, '', 'd-flex gap-2 justify-content-end conteo-acciones');
   const cancelar = elemento('button', acciones, soloLectura ? 'Cerrar' : 'Cancelar', 'btn btn-outline-secondary');
   cancelar.type = 'button';
   cancelar.onclick = () => dialog.close();
@@ -362,6 +362,17 @@ async function abrirConteoCaja(parent, turno, usd, recargar, opciones = {}) {
     const viewport = window.visualViewport;
     const ancho = Math.min(window.innerWidth, viewport?.width || window.innerWidth);
     const alto = Math.min(window.innerHeight, viewport?.height || window.innerHeight);
+    // En teléfonos, preservar el tamaño táctil y permitir desplazamiento vertical.
+    const tactil = window.matchMedia('(max-width: 767.98px), (pointer: coarse) and (max-height: 650px)').matches;
+    dialog.classList.toggle('conteo-tactil',tactil);
+    if (tactil) {
+      form.style.removeProperty('width');
+      form.style.removeProperty('transform');
+      form.style.removeProperty('--conteo-aire');
+      marco.style.removeProperty('width');
+      marco.style.removeProperty('height');
+      return;
+    }
     const estilo = getComputedStyle(dialog);
     const horizontal = parseFloat(estilo.paddingLeft) + parseFloat(estilo.paddingRight)
       + parseFloat(estilo.borderLeftWidth) + parseFloat(estilo.borderRightWidth);
@@ -405,6 +416,10 @@ async function abrirConteoCaja(parent, turno, usd, recargar, opciones = {}) {
     cerrarAnterior();
   };
   dialog.showModal();
+  if (window.matchMedia('(max-width: 767.98px), (pointer: coarse)').matches) {
+    dialog.tabIndex=-1;
+    dialog.focus({preventScroll:true});
+  }
   observador.observe(form);
   window.addEventListener('resize', ajustarVista);
   window.visualViewport?.addEventListener('resize', ajustarVista);
