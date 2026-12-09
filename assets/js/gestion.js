@@ -82,6 +82,7 @@ async function abrirGestion(user) {
     if (panel === 'inicio') cargarInicio?.();
     if (panel === 'caja') cajaReportes?.cargarSupervision?.();
     if (panel === 'miCaja') cajaReportes?.cargarMiCaja();
+    if (['gastosCaja','devolucionesCaja','movimientosCaja'].includes(panel)) cajaReportes?.cargarMovimientos(panel);
     if (panel === 'reportes') cajaReportes?.cargarReporte();
     if (panel === 'ventas') vistaVentas?.actualizarCatalogo?.();
     if (panel === 'historialVentas') vistaVentas?.cargarHistorial();
@@ -100,7 +101,7 @@ async function abrirGestion(user) {
     if (['usuarios','altaUsuario'].includes(next)) $('#menuUsuarios').open = true;
     if (['altaSucursal','sucursales','asignarSucursales'].includes(next)) $('#menuSucursales').open = true;
     if (['ventas','historialVentas'].includes(next)) $('#menuVentas').open = true;
-    if (['caja','miCaja'].includes(next)) $('#menuCaja').open = true;
+    if (['caja','miCaja','gastosCaja','devolucionesCaja','movimientosCaja'].includes(next)) $('#menuCaja').open = true;
     recordarVista();
     for (const button of navButtons) {
       if (button.dataset.panel === (panel === 'editor' ? 'licencias' : panel)) button.setAttribute('aria-current', 'page');
@@ -415,7 +416,7 @@ async function abrirGestion(user) {
       if (['ventas','historialVentas'].includes(vista) && !montados.has('ventas')) {
         montados.add('ventas'); vistaVentas = montarVentas(detail,id,user.id,permitidas,vigente && (isSuper || Boolean(role)),manager ? undefined : membership?.sucursal_id || null);
       }
-      if (['caja','miCaja','reportes'].includes(vista) && !montados.has('caja')) {
+      if (['caja','miCaja','reportes','gastosCaja','devolucionesCaja','movimientosCaja'].includes(vista) && !montados.has('caja')) {
         montados.add('caja'); cajaReportes = montarCajaReportes(detail,id,user.id,vigente,isSuper,permitidas,directorio.data || [],empresa.nombre,user.email || '',manager,permitidas);
       }
     };
