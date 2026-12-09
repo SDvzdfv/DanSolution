@@ -27,6 +27,14 @@ const msg = (text, type = 'info') => {
   el.hidden = false;
 };
 async function init() {
+  const toggle = $('#mostrarClave');
+  if (toggle) toggle.onclick = () => {
+    const campo = $('#password');
+    const mostrar = campo.type === 'password';
+    campo.type = mostrar ? 'text' : 'password';
+    toggle.setAttribute('aria-label', mostrar ? 'Ocultar contraseña' : 'Mostrar contraseña');
+    toggle.classList.toggle('visible-clave', mostrar);
+  };
   if (!window.danReady) {
     msg('Configura la URL y la clave pública en assets/js/config.js.', 'warning');
     return;
@@ -51,25 +59,6 @@ async function init() {
       }
       location.replace('dashboard.html');
     });
-    const recovery = $('#recuperarForm');
-    recovery.onsubmit = async event => {
-      event.preventDefault();
-      const button = recovery.querySelector('button');
-      const feedback = $('#mensajeRecuperar');
-      button.disabled = true;
-      try {
-        const email = $('#emailRecuperar').value.trim();
-        const redirectTo = new URL('recuperar.html', location.href).href;
-        const { error } = await db.auth.resetPasswordForEmail(email, { redirectTo });
-        feedback.textContent = error
-          ? 'No se pudo solicitar el enlace en este momento.'
-          : 'Si el correo tiene una cuenta habilitada, revisa tu bandeja de entrada.';
-      } catch {
-        feedback.textContent = 'No se pudo conectar. Vuelve a intentarlo.';
-      } finally {
-        button.disabled = false;
-      }
-    };
     return;
   }
   if (!session) { location.replace('index.html'); return; }
