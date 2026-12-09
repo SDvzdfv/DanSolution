@@ -1,20 +1,20 @@
 :root {
   color-scheme: light;
-  --dan-background: #eef3f8;
+  --dan-background: #f4f6fa;
   --dan-panel: #fff;
   --dan-text: #172d46;
   --dan-border: #9bafc3;
   --dan-focus: #205fb2;
   --linea: #d7e0eb;
-  --acento: #194580;
-  --dan-sidebar-bg: #142e4b;
-  --dan-sidebar-active: #244b70;
+  --acento: #095acc;
+  --dan-sidebar-bg: #15243b;
+  --dan-sidebar-active: #095acc;
   --dan-sidebar-ink: #e3edf7;
   --dan-sidebar-icon: #b9d3ee;
 }
 body { font-family: Inter, system-ui, sans-serif; }
 /* Identidad visual del panel: navegación azul marino y área de trabajo clara. */
-.dan-topbar { background: var(--dan-sidebar-bg); border-bottom-color: #284966; box-shadow: 0 2px 8px #142e4b20; }
+.dan-topbar { background: #213f64; border-bottom: 2px solid #74aaff; box-shadow: 0 2px 8px #142e4b20; }
 .dan-topbar .brand { color: #f5f8fc; letter-spacing: -.025em; }
 .dan-sidebar { background: var(--dan-sidebar-bg); border-inline-end-color: #284966; scrollbar-color: #55718e var(--dan-sidebar-bg); }
 .dan-sidebar:hover { box-shadow: 5px 0 18px #142e4b26; }
@@ -40,7 +40,7 @@ body { font-family: Inter, system-ui, sans-serif; }
 .form-control:focus, .form-select:focus { background-color: #fff; color: #172f4c; box-shadow: 0 0 0 .18rem #2267a923; }
 .form-control::placeholder { color: #68798d; opacity: 1; }
 .form-control:disabled, .form-select:disabled { background-color: #edf2f7; color: #4a5d72; }
-.btn-primary { --bs-btn-bg: var(--acento); --bs-btn-border-color: var(--acento); --bs-btn-hover-bg: #123962; --bs-btn-hover-border-color: #123962; }
+.btn-primary { --bs-btn-bg: var(--acento); --bs-btn-border-color: var(--acento); --bs-btn-hover-bg:  #084aa8; --bs-btn-hover-border-color: #084aa8; }
 .btn-outline-light { --bs-btn-color: #304f71; --bs-btn-border-color: #a4b7ca; --bs-btn-hover-bg: #e8f1fb; --bs-btn-hover-color: #153a61; --bs-btn-hover-border-color: #7393b4; --bs-btn-active-bg: #dae9f8; --bs-btn-active-color: #153a61; --bs-btn-disabled-color: #566779; --bs-btn-disabled-border-color: #acb8c4; }
 .border-secondary { --bs-border-opacity: 1; border-color: var(--linea) !important; }
 .table { --bs-table-color: var(--dan-text); --bs-table-border-color: var(--linea); }
