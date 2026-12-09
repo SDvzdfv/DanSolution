@@ -7,7 +7,7 @@
   <title>DanSolutions | Iniciar sesión</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
   <link rel="stylesheet" href="assets/css/style.css">
-  <link rel="stylesheet" href="assets/css/login.css?v=2">
+  <link rel="stylesheet" href="assets/css/login.css?v=3">
 </head>
 <body data-page="login">
   <main class="dan-login">
@@ -21,18 +21,14 @@
         <label for="email" class="visually-hidden">Correo electrónico</label>
         <input id="email" class="dan-login-input" type="email" inputmode="email" autocapitalize="none" autocomplete="username" placeholder="Correo electrónico" required>
         <label for="password" class="visually-hidden">Contraseña</label>
-        <input id="password" class="dan-login-input" type="password" autocomplete="current-password" placeholder="Contraseña" required>
+        <div class="clave-login">
+          <input id="password" class="dan-login-input" type="password" autocomplete="current-password" placeholder="Contraseña" required>
+          <button id="mostrarClave" type="button" aria-label="Mostrar contraseña" aria-controls="password">
+            <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="ojo-tachado" d="m3 3 18 18"/></svg>
+          </button>
+        </div>
         <button id="loginBtn" class="dan-login-button" type="submit">Entrar</button>
       </form>
-      <details class="dan-recovery">
-        <summary>Olvidé mi contraseña</summary>
-        <form id="recuperarForm">
-          <label for="emailRecuperar" class="visually-hidden">Correo para recuperar la contraseña</label>
-          <input id="emailRecuperar" type="email" autocomplete="email" class="dan-login-input" placeholder="Correo electrónico" required>
-          <button class="dan-login-button" type="submit">Enviar enlace</button>
-          <p id="mensajeRecuperar" role="status"></p>
-        </form>
-      </details>
     </section>
     <figure class="dan-login-art" aria-hidden="true">
       <img src="assets/img/acceso.webp" alt="" width="735" height="478" fetchpriority="high">
@@ -41,6 +37,6 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
   <script src="assets/js/config.js"></script>
   <script src="assets/js/supabase.js"></script>
-  <script src="assets/js/app.js?v=10"></script>
+  <script src="assets/js/app.js?v=18"></script>
 </body>
 </html>
