@@ -104,3 +104,14 @@ body[data-panel-activo="ventas"] #estadoLicencia{margin-bottom:4px;font-size:.85
   .venta-pie button{min-height:44px;font-size:.95rem;}
   .venta-pie strong{font-size:2rem;}
 }
+
+/* Calculadora de efectivo compacta junto al total de la venta. */
+.venta-cobro-efectivo{flex:1 1 100%;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:end;gap:8px;padding:6px 0;}
+.venta-cobro-efectivo[hidden]{display:none!important;}
+.venta-pie .venta-cobro-efectivo button{width:auto;min-width:0;min-height:44px;white-space:nowrap;}
+.venta-cambio{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:5px 8px;background:#eaf6ef;border:1px solid #b9dec6;border-radius:6px;color:#14643a;}
+.venta-cambio span{font-size:.78rem;}
+.venta-cambio output{font-size:1.25rem;font-weight:700;line-height:1.25;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;}
+.venta-cambio-faltante{background:#fff1ed;border-color:#e6b7a7;color:#9b2e16;}
+@media(max-width:420px){.venta-cobro-efectivo{grid-template-columns:minmax(0,1fr) auto;gap:6px;}.venta-cambio{grid-column:1/-1;flex-direction:row;align-items:center;justify-content:space-between;gap:8px;}}
+@media(min-width:1100px) and (pointer:fine){.venta-cobro-efectivo{flex:0 1 auto;grid-template-columns:140px auto minmax(135px,auto);padding:0;}.venta-pie .venta-cobro-efectivo button{min-height:36px;}.venta-cambio output{font-size:1.35rem;}}
