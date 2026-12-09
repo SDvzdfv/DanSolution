@@ -26,6 +26,12 @@ function precioEnCentavos(value) {
   return cents > 0 && cents <= 999999999 ? cents : null;
 }
 
+function calcularCambioEfectivo(total, texto) {
+  const recibido = precioEnCentavos(texto);
+  if (recibido === null || !Number.isSafeInteger(total) || total <= 0) return null;
+  return {recibido, cambio: Math.max(0, recibido-total), faltante: Math.max(0,total-recibido)};
+}
+
 async function consultarVentasDeHoy(crearConsulta) {
   const dia = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Guayaquil' }).format(new Date());
   const desde = new Date(dia + 'T00:00:00-05:00');
@@ -275,6 +281,32 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
     elemento('span', pie, 'Total a cobrar');
     const total = elemento('strong', pie);
     total.setAttribute('aria-live', 'polite');
+    const cobro = elemento('div', pie, '', 'venta-cobro-efectivo');
+    const recibido = control(cobro, 'Dinero recibido (USD)', 'input');
+    recibido.type='text'; recibido.inputMode='decimal'; recibido.placeholder='Ej. 20.00'; recibido.maxLength=10; recibido.autocomplete='off';
+    const exacto = elemento('button', cobro, 'Pago exacto', 'btn btn-outline-primary btn-sm');
+    exacto.type='button';
+    const resumenCambio = elemento('div', cobro, '', 'venta-cambio');
+    const etiquetaCambio = elemento('span', resumenCambio, 'Cambio a entregar');
+    const cambio = elemento('output', resumenCambio, '—');
+    cambio.setAttribute('aria-live','polite');
+    let importeCobro=0;
+    function actualizarCambio(){
+      const efectivo=payment.value==='efectivo';
+      cobro.hidden=!efectivo;
+      recibido.disabled=!efectivo||saving;
+      exacto.disabled=!efectivo||saving||importeCobro<=0||importeCobro>999999999;
+      recibido.required=efectivo;
+      const calculo=efectivo?calcularCambioEfectivo(importeCobro,recibido.value):null;
+      etiquetaCambio.textContent=calculo?.faltante?'Falta recibir':'Cambio a entregar';
+      cambio.textContent=calculo?monedaVenta.format((calculo.faltante||calculo.cambio)/100):'—';
+      resumenCambio.classList.toggle('venta-cambio-faltante',Boolean(calculo?.faltante));
+      recibido.setCustomValidity(efectivo&&recibido.value.trim()&&(calculo===null||calculo.faltante)?(calculo?.faltante?'El dinero recibido es menor al total de la venta.':'Ingresa un valor válido con hasta dos decimales.'):'');
+      return !efectivo||Boolean(calculo&&!calculo.faltante);
+    }
+    exacto.onclick=()=>{recibido.value=(importeCobro/100).toFixed(2);actualizarTotal();};
+    recibido.oninput=()=>actualizarTotal();
+    payment.addEventListener('change',()=>{recibido.value='';recibido.setCustomValidity('');actualizarTotal();});
     const submit = elemento('button', pie, 'Guardar venta', 'btn btn-primary');
     submit.type = 'submit';
     const tactil = window.matchMedia('(pointer:coarse), (max-width:1099.98px)');
@@ -553,10 +585,12 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
         }
       }
       total.textContent = monedaVenta.format(amount / 100);
+      importeCobro=amount;
+      const cobroValido=actualizarCambio();
       customer.disabled=payment.disabled=saving;
       camposTransferencia(saving);
       branch.disabled=vendedor||saving;
-      submit.disabled = saving || refreshing || !products.size || !lines.some(line => !filaVacia(line));
+      submit.disabled = saving || refreshing || !products.size || !lines.some(line => !filaVacia(line)) || !cobroValido;
       for (const line of lines) {
         line.remove.hidden = filaVacia(line);
         line.remove.disabled = saving;
@@ -674,6 +708,7 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
 
     nuevaLinea();
     branch.onchange = () => {
+      recibido.value='';
       lines.length = 0;
       list.replaceChildren();
       products.clear();
@@ -738,6 +773,12 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
         }
         cantidades.set(producto_id, totalUnits);
       }
+      const importeFinal=items.reduce((s,i)=>s+i.cantidad*i.precio_centavos,0);
+      const efectivo=payment.value==='efectivo'?calcularCambioEfectivo(importeFinal,recibido.value):null;
+      if(payment.value==='efectivo'&&(!efectivo||efectivo.faltante)){
+        status.textContent='Ingresa el efectivo recibido. Debe cubrir el total de la venta.';
+        recibido.focus();return;
+      }
       saving = true;
       actualizarTotal();
       status.textContent = 'Guardando…';
@@ -766,7 +807,7 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
           }
         }
         status.textContent = 'Venta registrada.';
-        msg('Venta registrada.', 'success');
+        msg(efectivo?'Venta registrada. Cambio a entregar: '+monedaVenta.format(efectivo.cambio/100):'Venta registrada.', 'success');
         form.reset();
         branch.value = payload.sucursal_id;
         lines.length = 0;
