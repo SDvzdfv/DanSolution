@@ -128,9 +128,11 @@ function contenidoReporteCaja(turno,usd) {
     filas.push(['Subtotal','',tieneConteo?usd(subtotal):'—']);
     return filas;
   };
+  const eg=resumenMovimientosCaja(turno.movimientos||[]);
+  const movimientos=(turno.movimientos||[]).map(m=>[fechaVenta.format(new Date(m.fecha)),tiposMovCaja[m.tipo]||m.tipo,[m.concepto,m.producto?.descripcion,m.cantidad?'Cantidad: '+m.cantidad:'',m.condicion,m.venta_id?'Venta '+m.venta_id:'',m.comprobante?'Ref. '+m.comprobante:'',...(m.producto?.imeis||[]).map(i=>[i.imei1,i.imei2].filter(Boolean).join(' / '))].filter(Boolean).join('\n'),pagosVenta[m.medio]||'Sin pago',usd(m.monto_centavos)]);
   const diferencia=turno.contado == null || turno.esperado == null ? null : Number(turno.contado)-Number(turno.esperado);
-  return {meta,tieneConteo,ventas:detalleVentasCierre(turno,usd),monedas:tablaConteo('m',[100,50,25,10,5,1]),billetes:tablaConteo('b',[10000,5000,2000,1000,500,200,100]),
-    efectivo:[['Fondo inicial',monto(turno.inicial)],['Efectivo esperado',monto(turno.esperado)],['Efectivo contado',monto(turno.contado)],['Diferencia',diferencia===null?'No registrada':diferencia===0?'Caja cuadrada':(diferencia>0?'Sobrante ':'Faltante ')+usd(Math.abs(diferencia))]],
+  return {meta,tieneConteo,movimientos,ventas:detalleVentasCierre(turno,usd),monedas:tablaConteo('m',[100,50,25,10,5,1]),billetes:tablaConteo('b',[10000,5000,2000,1000,500,200,100]),
+    efectivo:[['Fondo inicial',monto(turno.inicial)],['Egresos en efectivo',usd(eg.efectivo)],['Gastos totales',usd(eg.gastos)],['Reembolsos totales',usd(eg.reembolsos)],['Transferencias netas',usd(Number(cobros.transferencia?.total||0)-eg.transferencia)],['Efectivo esperado',monto(turno.esperado)],['Efectivo contado',monto(turno.contado)],['Diferencia',diferencia===null?'No registrada':diferencia===0?'Caja cuadrada':(diferencia>0?'Sobrante ':'Faltante ')+usd(Math.abs(diferencia))]],
     pagos:[...Object.entries(pagosVenta).map(([medio,nombre])=>[nombre,String(cobros[medio]?.cantidad || 0),usd(cobros[medio]?.total || 0)]),['Total',String(Object.values(cobros).reduce((s,f)=>s+Number(f.cantidad||0),0)),usd(Object.values(cobros).reduce((s,f)=>s+Number(f.total||0),0))]]
   };
 }
@@ -154,6 +156,7 @@ async function generarPdfCierre(turno,usd) {
   pdf.autoTable({...base,startY:y,head:[['Resumen de efectivo','Valor']],body:r.efectivo});
   pdf.autoTable({...base,startY:pdf.lastAutoTable.finalY+4,head:[['Método de pago','Ventas','Total']],body:r.pagos});
   pdf.autoTable({...base,startY:pdf.lastAutoTable.finalY+4,head:[['Fecha de venta','Detalle de productos','Pago','Total']],body:r.ventas});
+  if(r.movimientos.length)pdf.autoTable({...base,startY:pdf.lastAutoTable.finalY+4,head:[['Fecha','Movimiento','Detalle','Medio','Valor']],body:r.movimientos});
   return pdf;
 }
 
@@ -177,5 +180,6 @@ function imprimirReporteCaja(turno,usd) {
   tabla(d.body,['Resumen de efectivo','Valor'],r.efectivo);tabla(d.body,['Método de pago','Ventas','Total'],r.pagos);
   el('h2',d.body,'Detalle de ventas');
   tabla(d.body,['Fecha de venta','Detalle de productos','Pago','Total'],r.ventas);
+  if(r.movimientos.length){el('h2',d.body,'Gastos y devoluciones');tabla(d.body,['Fecha','Movimiento','Detalle','Medio','Valor'],r.movimientos);}
   ventana.focus();ventana.setTimeout(()=>ventana.print(),150);
 }
