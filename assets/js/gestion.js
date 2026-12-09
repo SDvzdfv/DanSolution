@@ -414,7 +414,7 @@ async function abrirGestion(user) {
         montados.add('inventario'); cargarInventario = montarInventario(detail,id,write,permitidas,manager);
       }
       if (['ventas','historialVentas'].includes(vista) && !montados.has('ventas')) {
-        montados.add('ventas'); vistaVentas = montarVentas(detail,id,user.id,permitidas,vigente && (isSuper || Boolean(role)),manager ? undefined : membership?.sucursal_id || null);
+        montados.add('ventas'); vistaVentas = montarVentas(detail,id,user.id,permitidas,vigente && (isSuper || Boolean(role)),manager ? undefined : membership?.sucursal_id || null,directorio.data || []);
       }
       if (['caja','miCaja','reportes','gastosCaja','devolucionesCaja','movimientosCaja'].includes(vista) && !montados.has('caja')) {
         montados.add('caja'); cajaReportes = montarCajaReportes(detail,id,user.id,vigente,isSuper,permitidas,directorio.data || [],empresa.nombre,user.email || '',manager,permitidas);
