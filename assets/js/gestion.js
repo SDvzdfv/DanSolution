@@ -68,7 +68,17 @@ async function abrirGestion(user) {
   }
 
   function actualizarVista() {
-    const companyPanel = !['licencias', 'perfil', 'actividad'].includes(panel);
+    const companyPanel = !['licencias', 'perfil', 'actividad', 'tutorial'].includes(panel);
+    const tutorial = $('#tutorial');
+    if (tutorial) {
+      tutorial.hidden = panel !== 'tutorial';
+      if (!tutorial.hidden) {
+        const administrador = memberships.get(selector.value)?.rol === 'administrador';
+        for (const tema of tutorial.querySelectorAll('[data-guia]')) {
+          tema.hidden = !isSuper && !(administrador && tema.dataset.guia === 'gestion');
+        }
+      }
+    }
     $('#gestion').hidden = !companyPanel;
     $('#resumenLicencias').hidden = panel !== 'licencias';
     profile.hidden = panel !== 'perfil';
