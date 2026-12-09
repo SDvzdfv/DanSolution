@@ -39,7 +39,7 @@ body[data-page="login"] {
   font-weight: 500;
 }
 
-#loginForm, #recuperarForm { display: grid; gap: .875rem; }
+#loginForm { display: grid; gap: .875rem; }
 .dan-login-input,
 .dan-login-button {
   width: 100%;
@@ -67,12 +67,12 @@ body[data-page="login"] {
 .dan-login-button:hover { background: #16494a; }
 .dan-login-button:disabled { opacity: .6; cursor: wait; }
 
-.dan-recovery { margin-top: 1.25rem; }
-.dan-recovery summary { color: var(--login-accent); text-align: center; list-style: none; }
-.dan-recovery summary::-webkit-details-marker { display: none; }
-.dan-recovery summary:hover { text-decoration: underline; }
-#mensajeRecuperar { margin: 0; font-size: .9rem; }
-#mensajeRecuperar:empty { display: none; }
+.clave-login { position: relative; }
+.clave-login input { padding-inline-end: 3.25rem; }
+.clave-login input::-ms-reveal { display: none; }
+#mostrarClave { position: absolute; inset: 0 4px 0 auto; width: 44px; border: 0; border-radius: 50%; background: transparent; color: var(--login-accent); }
+#mostrarClave .ojo-tachado { display: none; }
+#mostrarClave.visible-clave .ojo-tachado { display: inline; }
 
 .dan-login :is(input, button, summary):focus-visible {
   outline: 2px solid var(--login-accent);
