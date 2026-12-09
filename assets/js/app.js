@@ -26,6 +26,7 @@ const msg = (text, type = 'info') => {
   }
   el.hidden = false;
 };
+window.addEventListener('dan:sesion', event => msg(event.detail, 'warning'));
 async function init() {
   const toggle = $('#mostrarClave');
   if (toggle) toggle.onclick = () => {
@@ -40,7 +41,7 @@ async function init() {
     return;
   }
   const { data: { session }, error } = await db.auth.getSession();
-  if (error) { msg(error.message, 'danger'); return; }
+  if (error) { msg('No se pudo recuperar la sesión. Comprueba tu conexión o vuelve a iniciar sesión.', 'danger'); if(document.body.dataset.page==='dashboard' && ['session_not_found','refresh_token_not_found','refresh_token_already_used'].includes(error.code)) location.replace('index.html'); return; }
   const page = document.body.dataset.page;
   if (page === 'login') {
     if (session) { location.replace('dashboard.html'); return; }
@@ -64,8 +65,8 @@ async function init() {
   if (!session) { location.replace('index.html'); return; }
   $('#emailLabel').textContent = session.user.email || 'Usuario';
   $('#logout').onclick = async () => {
-    const { error } = await db.auth.signOut();
-    if (error) { msg('No se pudo cerrar sesión.', 'danger'); return; }
+    const { error } = await db.auth.signOut({scope:'local'});
+    if (error) { const {data}=await db.auth.getSession(); if(data?.session) { msg('No se pudo cerrar sesión. Revisa la conexión e inténtalo de nuevo.', 'danger'); return; } }
     location.replace('index.html');
   };
   const pending = await db.rpc('dan_cambio_inicial_pendiente');
