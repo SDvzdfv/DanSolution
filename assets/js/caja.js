@@ -24,6 +24,8 @@ function montarCajaReportes(parent, empresa, usuario, vigente, isSuper = false, 
     } catch(error) { msg('No se pudo cargar el comprobante: '+error.message,'warning'); }
   }
   const miCaja = caja;
+  const vistasMov = Object.fromEntries(['gastosCaja','devolucionesCaja','movimientosCaja'].map(v=>{const s=elemento('section',parent);s.dataset.vista=v;return [v,s];}));
+  const cargarMovimientos = vista => montarMovimientosCaja(vistasMov[vista],vista,empresa,usuario,vigente,sucursales,usd);
   let cargarSupervision;
   if (puedeSupervisar) {
     const supervisar = elemento('section',parent);
@@ -121,7 +123,7 @@ function montarCajaReportes(parent, empresa, usuario, vigente, isSuper = false, 
     } catch (error) { if (actual === consulta) resumen.textContent = error.message; }
   }
   form.onsubmit = event => { event.preventDefault(); void cargarReporte(); };
-  return { cargarCaja, cargarMiCaja, cargarSupervision, cargarReporte };
+  return { cargarCaja, cargarMiCaja, cargarSupervision, cargarReporte, cargarMovimientos };
 }
 
 function montarSupervisionCajas(parent, empresa, usuario, sucursales, directorio, usd, nombreEmpresa, isSuper = false) {
@@ -178,7 +180,9 @@ function montarSupervisionCajas(parent, empresa, usuario, sucursales, directorio
         elemento('p', item, 'Sucursal según: ' + t.origen_sucursal + (locales.length > 1 ? ' · Los importes corresponden al turno completo, no a una sola sucursal.' : ''), 'muted small mb-2');
         const cobros = t.cobros || {};
         const total = Object.values(cobros).reduce((s,p)=>s+Number(p.total || 0),0);
-        const esperado = t.cierre ? Number(t.esperado) : Number(t.inicial) + Number(cobros.efectivo?.total || 0);
+        t.movimientos=await consultarMovimientosCaja(t.id);if(actual!==version)return;
+        const eg=resumenMovimientosCaja(t.movimientos);
+        const esperado = t.cierre ? Number(t.esperado) : Number(t.inicial) + Number(cobros.efectivo?.total || 0)-eg.efectivo;
         const datos = elemento('dl', item, '', 'cupos mb-2');
         function importe(etiqueta, valor) {
           const bloque = elemento('div', datos, '', 'cupo');
@@ -192,7 +196,7 @@ function montarSupervisionCajas(parent, empresa, usuario, sucursales, directorio
           importe(pagosVenta[medio] + ' · ' + cantidad + (cantidad === 1 ? ' venta' : ' ventas'), usd(cobro?.total || 0));
         }
         importe('Ventas de todos los medios',usd(total));
-        importe('Efectivo esperado en caja',usd(esperado));
+        importe('Gastos',usd(eg.gastos));importe('Reembolsos',usd(eg.reembolsos));importe('Efectivo esperado en caja',usd(esperado));
         if (!t.cierre) {
           const revisar = elemento('button', item, 'Ver panel de cierre', 'btn btn-outline-primary btn-sm mb-2');
           revisar.type = 'button';
@@ -239,6 +243,7 @@ async function abrirConteoCaja(parent, turno, usd, recargar, opciones = {}) {
     } catch { /* El comprobante conserva el resumen si falla la consulta del detalle. */ }
   }
   const vistaPrevia = opciones.vistaPrevia === true;
+  if(!Array.isArray(turno.movimientos)){try{turno.movimientos=await consultarMovimientosCaja(turno.id);}catch(error){msg('No se pudieron cargar los egresos: '+error.message,'danger');return;}}
   const tieneConteo = Boolean(turno.denominaciones && Object.keys(turno.denominaciones).length);
   const dialog = elemento('dialog', parent, '', 'conteo-caja');
   dialog.setAttribute('aria-label', 'Conteo de monedas y billetes');
@@ -290,6 +295,7 @@ async function abrirConteoCaja(parent, turno, usd, recargar, opciones = {}) {
     return elemento('strong', fila);
   }
   linea(efectivo, 'Fondo inicial').textContent = usd(turno.inicial);
+  const egresos= linea(efectivo,'Egresos en efectivo');
   const sistema = linea(efectivo, 'Efectivo esperado en caja');
   const fisico = linea(efectivo, 'Efectivo contado');
   const diferencia = linea(efectivo, 'Diferencia');
@@ -303,6 +309,7 @@ async function abrirConteoCaja(parent, turno, usd, recargar, opciones = {}) {
   const guardar = elemento('button', acciones, 'Confirmar cierre', 'btn btn-primary');
   guardar.hidden = soloLectura || vistaPrevia;
   let abrirPdf;
+  if(soloLectura||vistaPrevia){const d=elemento('details',form);elemento('summary',d,'Detalle de gastos y devoluciones');pintarMovimientosCaja(elemento('div',d),turno.movimientos,usd);}
   if (soloLectura) {
     const detalle = elemento('details', form);
     elemento('summary', detalle, 'Detalle de ventas del turno');
@@ -353,7 +360,12 @@ async function abrirConteoCaja(parent, turno, usd, recargar, opciones = {}) {
       total += importe;
       if (medio === 'efectivo') esperado += importe;
     }
+    if(!soloLectura&&!vistaPrevia)turno.movimientos=await consultarMovimientosCaja(turno.id);
+    const eg=resumenMovimientosCaja(turno.movimientos);esperado-=eg.efectivo;egresos.textContent='−'+usd(eg.efectivo);
     linea(pagos, 'Ventas de todos los medios').textContent = usd(total);
+    linea(pagos,'Gastos').textContent='−'+usd(eg.gastos);linea(pagos,'Reembolsos').textContent='−'+usd(eg.reembolsos);
+    linea(pagos,'Transferencias netas').textContent=usd(Number(filas.find(f=>f.medio==='transferencia')?.total||0)-eg.transferencia);
+    linea(pagos,'Total neto con fondo').textContent=usd(Number(turno.inicial)+total-eg.gastos-eg.reembolsos);
     if (soloLectura) esperado = turno.esperado == null ? undefined : Number(turno.esperado);
     sistema.textContent = esperado === undefined ? '—' : usd(esperado);
     calcular();
@@ -455,4 +467,54 @@ async function abrirConteoCaja(parent, turno, usd, recargar, opciones = {}) {
     await cargarResumen();
     if (soloLectura && opciones.mostrarPdf) void abrirPdf();
   } catch { aviso.textContent = 'No se pudo cargar el resumen. Cierra y vuelve a abrir el conteo.'; }
+}
+
+const tiposMovCaja={gasto:'Gasto',reembolso:'Devolución de dinero',garantia:'Garantía pendiente',cambio:'Cambio pendiente'};
+async function consultarMovimientosCaja(id){return consultarPaginasVentas(()=>db.from('dan_movimientos_caja').select('*').eq('caja_id',id));}
+function resumenMovimientosCaja(movimientos=[]){return movimientos.reduce((r,m)=>{const n=Number(m.monto_centavos||0);if(m.tipo==='gasto')r.gastos+=n;if(m.tipo==='reembolso')r.reembolsos+=n;if(m.medio==='efectivo')r.efectivo+=n;if(m.medio==='transferencia')r.transferencia+=n;return r;},{gastos:0,reembolsos:0,efectivo:0,transferencia:0});}
+function pintarMovimientosCaja(parent,movs,usd){parent.replaceChildren();if(!movs.length)elemento('p',parent,'Sin movimientos registrados.','small muted');for(const m of movs){const a=elemento('article',parent,'','border-bottom py-2');elemento('strong',a,(tiposMovCaja[m.tipo]||m.tipo)+' · '+usd(m.monto_centavos));elemento('p',a,[m.concepto,m.categoria,m.producto?.descripcion,m.cantidad?'Cantidad: '+m.cantidad:'',m.condicion,pagosVenta[m.medio]||'Sin pago',m.comprobante?'Referencia: '+m.comprobante:'',m.venta_id?'Venta: '+m.venta_id:'',...(m.producto?.imeis||[]).map(i=>[i.imei1,i.imei2].filter(Boolean).join(' / '))].filter(Boolean).join(' · '),'small text-break mb-1');elemento('p',a,fechaVenta.format(new Date(m.fecha)),'small muted');}}
+async function montarMovimientosCaja(parent,vista,empresa,usuario,vigente,sucursales,usd){
+ const token=String(Number(parent.dataset.movRequest||0)+1);parent.dataset.movRequest=token;parent.textContent='Consultando caja…';
+ try{
+ const turno=await resultado(db.from('cajas').select('id,sucursal_apertura_id').eq('empresa_id',empresa).eq('responsable',usuario).is('cierre',null).maybeSingle());
+ if(parent.dataset.movRequest!==token||!parent.isConnected)return;
+ parent.replaceChildren();elemento('h2',parent,{gastosCaja:'Registrar gasto',devolucionesCaja:'Cambios y devoluciones',movimientosCaja:'Movimientos de caja'}[vista],'h5');
+ if(!turno){elemento('p',parent,'Abre tu caja para registrar o consultar sus movimientos.');return;}
+ const refresh=()=>montarMovimientosCaja(parent,vista,empresa,usuario,vigente,sucursales,usd);
+ if(vista==='movimientosCaja'){const movs=await consultarMovimientosCaja(turno.id);if(parent.dataset.movRequest!==token)return;const eg=resumenMovimientosCaja(movs);elemento('p',parent,'Gastos: '+usd(eg.gastos)+' · Reembolsos: '+usd(eg.reembolsos)+' · Egresos en efectivo: '+usd(eg.efectivo),'fw-semibold');pintarMovimientosCaja(elemento('div',parent,'','panel'),movs,usd);const b=elemento('button',parent,'Actualizar','btn btn-outline-primary');b.onclick=refresh;return;}
+ if(!vigente){elemento('p',parent,'Licencia no vigente: solo consulta.');return;}
+ const form=elemento('form',parent,'','panel');
+ const control=(label,tag='input')=>{const l=elemento('label',form,label,'form-label d-block mb-3');return elemento(tag,l,'',tag==='select'?'form-select mt-1':'form-control mt-1');};
+ const opt=(s,v,l)=>{const o=elemento('option',s,l);o.value=v;};
+ const branch=control('Sucursal','select');branch.required=true;opt(branch,'','Selecciona una sucursal');for(const s of sucursales.filter(s=>s.estado==='activa'&&(!turno.sucursal_apertura_id||s.id===turno.sucursal_apertura_id)))opt(branch,s.id,s.nombre);if(branch.options.length===2)branch.selectedIndex=1;if(turno.sucursal_apertura_id)branch.disabled=true;
+ let tipo,medio,monto,categoria,concepto,comprobante,venta,detalle,cantidad,condicion,imeiBox,valor,ventas=[],items=[],imeiInput=null;
+ const status=elemento('p',form,'','small text-danger');status.setAttribute('role','status');
+ const esGasto=vista==='gastosCaja';
+ if(esGasto){concepto=control('Concepto del gasto');categoria=control('Categoría','select');for(const x of ['Limpieza','Transporte','Alimentación','Servicios básicos','Mantenimiento','Materiales','Otros'])opt(categoria,x,x);monto=control('Valor (USD)');Object.assign(monto,{type:'number',min:'0.01',step:'0.01',max:'999999999.99',required:true,inputMode:'decimal'});medio=control('Forma de pago','select');opt(medio,'efectivo','Efectivo');opt(medio,'transferencia','Transferencia');}
+ else{
+ const search=control('Buscar venta por cliente, producto, IMEI o ID');search.type='search';
+ const buscar=elemento('button',form,'Buscar ventas','btn btn-outline-primary mb-3');buscar.type='button';
+ venta=control('Venta original','select');venta.required=true;opt(venta,'','Busca una venta');
+ detalle=control('Producto de la venta','select');detalle.required=true;opt(detalle,'','Selecciona producto');
+ cantidad=control('Cantidad');Object.assign(cantidad,{type:'number',min:'1',step:'1',required:true,value:'1'});
+ imeiBox=elemento('div',form,'','mb-3');
+ tipo=control('Solución','select');opt(tipo,'reembolso','Devolución de dinero');opt(tipo,'garantia','Recepción en garantía (pendiente)');opt(tipo,'cambio','Solicitud de cambio (pendiente)');
+ condicion=control('Estado del producto','select');for(const [v,l] of [['defectuoso','Defectuoso'],['revision','Pendiente de revisión'],['buen_estado','Buen estado']])opt(condicion,v,l);
+ concepto=control('Motivo de la devolución');concepto.placeholder='Ej. defecto de fábrica';valor=elemento('p',form,'','fw-semibold');
+ elemento('p',form,'Los productos recibidos no vuelven al stock vendible. Los cambios y garantías quedan pendientes de gestión.','small muted');
+ function actualizar(){const v=venta.value===''?null:ventas[Number(venta.value)],i=detalle.value===''?null:items[Number(detalle.value)];valor.textContent=tipo.value==='reembolso'&&v&&i?'Reembolso por '+pagosVenta[v.pago]+': '+usd(Number(cantidad.value)*Number(i.precio_centavos)):'Sin salida de dinero';if(comprobante)comprobante.required=tipo.value==='reembolso'&&v?.pago==='transferencia';}
+ function producto(){const i=detalle.value===''?null:items[Number(detalle.value)];imeiBox.replaceChildren();imeiInput=null;cantidad.value='1';cantidad.max=String(i?.cantidad||1);if(i?.imeis?.length){const l=elemento('label',imeiBox,'IMEI 1 físico de cada equipo (uno por línea)','form-label d-block');imeiInput=elemento('textarea',l,'','form-control');imeiInput.required=true;imeiInput.rows=2;}actualizar();}
+ venta.onchange=()=>{items=venta.value===''?[]:ventas[Number(venta.value)]?.items||[];detalle.replaceChildren();opt(detalle,'','Selecciona producto');items.forEach((i,j)=>opt(detalle,String(j),(i.descripcion||i.observacion||'Producto')+' · '+i.cantidad+' × '+usd(i.precio_centavos)));producto();};
+ detalle.onchange=producto;cantidad.oninput=tipo.onchange=actualizar;
+ buscar.onclick=async()=>{if(!branch.value){status.textContent='Selecciona una sucursal.';return;}buscar.disabled=true;status.textContent='Buscando…';try{ventas=await resultado(db.rpc('dan_buscar_ventas_devolucion',{p_caja:turno.id,p_sucursal:branch.value,p_busqueda:search.value.trim()}));venta.replaceChildren();opt(venta,'','Selecciona venta');ventas.forEach((v,j)=>opt(venta,String(j),fechaVenta.format(new Date(v.fecha))+' · '+(v.cliente||'Sin nombre')+' · '+usd(v.total_centavos)+' · '+v.id.slice(0,8)));venta.onchange();status.textContent=ventas.length?'':'No hay ventas coincidentes.';}catch(e){status.textContent=e.message;}finally{buscar.disabled=false;}};
+ branch.onchange=()=>{ventas=[];venta.replaceChildren();opt(venta,'','Busca una venta');venta.onchange();};search.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();buscar.click();}};
+ }
+ concepto.required=true;concepto.maxLength=500;
+ comprobante=control('Comprobante o referencia (obligatorio para transferencias)');comprobante.maxLength=500;if(medio){medio.onchange=()=>comprobante.required=medio.value==='transferencia';medio.onchange();}
+ const submit=elemento('button',form,'Registrar movimiento','btn btn-primary');submit.type='submit';const id=crypto.randomUUID();
+ form.onsubmit=async e=>{e.preventDefault();status.textContent='';if(!branch.value){status.textContent='Selecciona sucursal.';return;}const v=esGasto?null:ventas[Number(venta.value)],i=esGasto?null:items[Number(detalle.value)];if(!esGasto&&(!v||!i||venta.value===''||detalle.value==='')){status.textContent='Selecciona venta y producto.';return;}let imeis=[];if(imeiInput){const codigos=imeiInput.value.split(/[\s,;]+/).filter(Boolean);imeis=codigos.map(c=>i.imeis.find(p=>String(p.imei1)===c));if(imeis.some(x=>!x)||imeis.length!==Number(cantidad.value)||new Set(codigos).size!==codigos.length){status.textContent='Los IMEI no coinciden con la venta o cantidad.';return;}}
+ if(!window.confirm('¿Confirmas que este movimiento corresponde a una operación real?'))return;submit.disabled=true;status.textContent='Guardando…';
+ try{await resultado(db.rpc('dan_registrar_movimiento_caja',{p_id:id,p_caja:turno.id,p_sucursal:branch.value,p_tipo:esGasto?'gasto':tipo.value,p_medio:esGasto?medio.value:null,p_monto:esGasto?Math.round(monto.valueAsNumber*100):null,p_concepto:concepto.value.trim(),p_categoria:esGasto?categoria.value:null,p_comprobante:comprobante.value.trim(),p_venta:v?.id||null,p_linea:esGasto?null:Number(detalle.value),p_cantidad:esGasto?null:Number(cantidad.value),p_imeis:imeis,p_condicion:esGasto?null:condicion.value}));msg('Movimiento registrado correctamente.','success');await refresh();}catch(error){status.textContent=error.message;submit.disabled=false;}
+ };
+ }catch(error){if(parent.dataset.movRequest===token)parent.textContent=error.message;}
 }
