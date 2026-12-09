@@ -48,7 +48,7 @@ async function consultarPaginasVentas(crearConsulta) {
   return ventas;
 }
 
-function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, sucursalAsignada) {
+function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, sucursalAsignada, directorio = []) {
   const section = elemento('section', parent, '', 'border-top border-secondary pt-3 mb-4');
   section.dataset.vista = 'ventas';
   const nombres = new Map(sucursales.map(row => [row.id, row.nombre]));
@@ -121,9 +121,21 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
   const historial = elemento('section', parent);
   historial.dataset.vista = 'historialVentas';
   const header = elemento('div', historial, '', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mt-4 mb-2');
-  elemento('h2', header, 'Ventas de mi caja abierta', 'h5 mb-0');
+  elemento('h2', header, vendedor ? 'Ventas de mi caja abierta' : 'Ventas de hoy · cajas abiertas', 'h5 mb-0');
   const refresh = elemento('button', header, 'Actualizar', 'btn btn-outline-light btn-sm');
   refresh.type = 'button';
+  let filtroSucursal;
+  const personas = new Map(directorio.map(persona => [persona.usuario_id, persona]));
+  if (!vendedor) {
+    const filtros = elemento('div', historial, '', 'd-flex flex-wrap gap-2 align-items-end mb-3');
+    const etiqueta = elemento('label', filtros, 'Sucursal', 'form-label mb-0');
+    filtroSucursal = elemento('select', etiqueta, '', 'form-select mt-1');
+    const opcion = (valor, texto) => { const o = elemento('option', filtroSucursal, texto); o.value = valor; };
+    opcion('', 'Todas mis sucursales');
+    for (const s of sucursales) opcion(s.id, s.nombre);
+    filtroSucursal.onchange = () => cargar(true);
+    elemento('p', filtros, 'Solo ventas de hoy (hora de Ecuador) de cajas que continúan abiertas.', 'small muted mb-1');
+  }
   const feedback = elemento('p', historial, '', 'muted small');
   feedback.setAttribute('role', 'status');
   const history = elemento('ul', historial, '', 'list-unstyled');
@@ -141,20 +153,37 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
     feedback.textContent = 'Consultando ventas…';
     try {
       history.replaceChildren();
-      const {data: caja, error} = await db.from('cajas').select('id').eq('empresa_id', empresaId)
-        .eq('responsable', userId).is('cierre', null).maybeSingle();
-      if (error) throw error;
-      if (!caja) { feedback.textContent = 'No tienes una caja abierta en esta empresa.'; return; }
-      const data = await consultarPaginasVentas(() => db.from('ventas')
-        .select('id,cliente,pago,items,total_centavos,fecha,sucursal_id,transferencia_origen,transferencia_comprobante').eq('empresa_id', empresaId).eq('caja_id', caja.id));
+      const columnas = 'id,cliente,pago,items,total_centavos,fecha,sucursal_id,transferencia_origen,transferencia_comprobante';
+      let data;
+      if (vendedor) {
+        const {data: caja, error} = await db.from('cajas').select('id').eq('empresa_id', empresaId)
+          .eq('responsable', userId).is('cierre', null).maybeSingle();
+        if (error) throw error;
+        if (!caja) { feedback.textContent = 'No tienes una caja abierta en esta empresa.'; return; }
+        data = await consultarPaginasVentas(() => db.from('ventas').select(columnas).eq('empresa_id', empresaId).eq('caja_id', caja.id));
+      } else {
+        const seleccion = filtroSucursal.value;
+        const permitidas = sucursales.map(s=>s.id).filter(id=>!seleccion || id===seleccion);
+        if (!permitidas.length) { feedback.textContent = 'No tienes sucursales autorizadas para consultar ventas.'; return; }
+        data = await consultarVentasDeHoy(() => db.from('ventas')
+          .select(columnas + ',creado_por,caja_id,caja:cajas!ventas_caja_id_fkey!inner(id,cierre,empresa_id)')
+          .eq('empresa_id', empresaId).eq('caja.empresa_id', empresaId)
+          .in('sucursal_id', permitidas).is('caja.cierre', null));
+        if (seleccion !== filtroSucursal.value) { reloadAfterSave = true; return; }
+      }
       history.replaceChildren();
       for (const row of data) {
         const li = elemento('li', history, '', 'border-top border-secondary py-2');
         const info = elemento('details', li);
         const label = row.cliente || 'Consumidor final';
-        elemento('summary', info, label + ' · ' + monedaVenta.format(row.total_centavos / 100));
+        const sucursalNombre = nombres.get(row.sucursal_id) || 'Sucursal no disponible';
+        elemento('summary', info, (vendedor ? '' : sucursalNombre + ' · ') + label + ' · ' + monedaVenta.format(row.total_centavos / 100));
         const branch = row.sucursal_id ? ' · ' + (nombres.get(row.sucursal_id) || 'Sucursal asignada') : '';
         elemento('p', info, fechaVenta.format(new Date(row.fecha)) + ' · ' + pagosVenta[row.pago] + branch, 'muted small');
+        if (!vendedor) {
+          const persona = personas.get(row.creado_por);
+          elemento('p', info, 'Vendedor: ' + (row.creado_por === userId ? 'Mi cuenta' : persona?.nombre || persona?.correo || row.creado_por || 'No disponible') + ' · Caja abierta: ' + row.caja_id, 'small text-break mb-1');
+        }
         mostrarReferenciaTransferencia(info, row);
         const items = elemento('ul', info);
         for (const item of row.items) {
@@ -162,7 +191,16 @@ function montarVentas(parent, empresaId, userId, sucursales, puedeRegistrar, suc
           for (const par of item.imeis || []) elemento('div', detalle, 'IMEI 1: ' + par.imei1 + ' · IMEI 2: ' + par.imei2, 'small text-break');
         }
       }
-      feedback.textContent = data.length ? data.length + (data.length === 1 ? ' venta en esta caja.' : ' ventas en esta caja.') : 'Esta caja todavía no tiene ventas.';
+      if (vendedor) {
+        feedback.textContent = data.length ? data.length + (data.length === 1 ? ' venta en esta caja.' : ' ventas en esta caja.') : 'Esta caja todavía no tiene ventas.';
+      } else {
+        if (!data.length) { feedback.textContent = 'No hay ventas de hoy en las cajas abiertas de las sucursales seleccionadas.'; return; }
+        const importes = {};
+        for (const row of data) importes[row.pago] = (importes[row.pago] || 0) + Number(row.total_centavos);
+        const total = data.reduce((s,row)=>s+Number(row.total_centavos),0);
+        feedback.textContent = data.length + ' venta(s) · ' + new Set(data.map(row=>row.caja_id)).size + ' caja(s) con ventas · Total vendido ' + monedaVenta.format(total/100) + ' · ' +
+          Object.entries(pagosVenta).filter(([k])=>k==='efectivo'||k==='transferencia'||importes[k]).map(([k,l])=>l+' '+monedaVenta.format((importes[k]||0)/100)).join(' · ');
+      }
     } catch {
       feedback.textContent = 'No se pudo cargar el historial. Pulsa Actualizar para reintentar.';
     } finally {
