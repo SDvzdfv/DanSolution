@@ -198,6 +198,10 @@ async function abrirGestion(user) {
     }
   }
 
+  function insigniaLicencia(parent, label, color) {
+    return elemento('span', parent, label, 'badge text-bg-' + color);
+  }
+
   function pintarResumenLicencias() {
     const today = new Date().toISOString().slice(0, 10);
     const rows = empresas.filter(empresa => empresa.tipo === 'cliente').map(empresa => {
@@ -216,7 +220,11 @@ async function abrirGestion(user) {
       const details = elemento('div', row);
       elemento('strong', details, empresa.nombre);
       const suffix = license ? ' · Vencimiento: ' + license.fecha_vencimiento : '';
-      elemento('div', details, label + suffix, 'muted small');
+      const line = elemento('div', details, '', 'small mt-1');
+      const color = label === 'Vencida' ? 'danger'
+        : label === 'Vigente' || label.startsWith('Vence ') ? 'success' : 'secondary';
+      insigniaLicencia(line, label, color);
+      elemento('span', line, suffix, 'muted');
       const button = elemento('button', row, license ? 'Gestionar licencia' : 'Crear licencia', 'btn btn-outline-light btn-sm');
       button.id = 'abrirLicencia-' + empresa.id;
       button.type = 'button';
@@ -324,6 +332,11 @@ async function abrirGestion(user) {
         : vigente ? 'Licencia vigente'
         : license.fecha_inicio > new Date().toISOString().slice(0, 10) ? 'Licencia pendiente de inicio' : 'Licencia vencida';
       status.textContent = estado + (vigente ? '' : ' · solo lectura para la empresa');
+      if (isSuper && (estado === 'Licencia vigente' || estado === 'Licencia vencida')) {
+        status.replaceChildren();
+        insigniaLicencia(status, estado, vigente ? 'success' : 'danger');
+        if (!vigente) status.append(' · solo lectura para la empresa');
+      }
       const usage = elemento('section', detail);
       usage.dataset.vista = empresa.tipo === 'demo' ? 'empresas licenciaEmpresa editor' : 'empresas licenciaEmpresa';
       if (license && empresa.tipo !== 'demo') {
