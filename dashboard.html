@@ -76,6 +76,7 @@
       <button type="button" class="dan-nav-item" data-panel="perfil">
         <span class="dan-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="9" r="3"/><path d="M6 19a6 6 0 0 1 12 0"/></svg></span><span class="dan-nav-label">Mi perfil</span>
       </button>
+      <button type="button" class="dan-nav-item" data-panel="tutorial"><span class="dan-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg></span><span class="dan-nav-label">Tutorial</span></button>
     </nav>
   </aside>
   <button id="cerrarMenu" class="dan-menu-backdrop" type="button" aria-label="Cerrar menú" tabindex="-1" hidden></button>
@@ -95,6 +96,41 @@
   <main hidden id="panelPrincipal" class="container-fluid dashboard-layout">
 
 
+    <section id="tutorial" class="panel" hidden aria-labelledby="tituloTutorial">
+      <h2 id="tituloTutorial" class="h4">Guía de DanSolutions</h2>
+      <details class="border-top py-2">
+        <summary class="fw-semibold py-1">Preparar la jornada</summary>
+        <ol class="mt-2 mb-1"><li class="mb-1">En Mi perfil comprueba con qué cuenta ingresaste. Si es tu primer acceso, completa el cambio de contraseña.</li><li class="mb-1">Abre Caja → Mi caja. Comprueba la sucursal y registra el efectivo inicial antes de cobrar.</li></ol>
+      </details>
+      <details class="border-top py-2">
+        <summary class="fw-semibold py-1">Registrar una venta y calcular el cambio</summary>
+        <ol class="mt-2 mb-1"><li class="mb-1">En Ventas → Nueva venta, comprueba la sucursal. Busca por nombre o escribe el código completo y pulsa Enter.</li><li class="mb-1">Revisa cantidad y precio. Si el producto lleva IMEI, selecciona la unidad que entregas.</li><li class="mb-1">Elige el método de pago. En efectivo, escribe cuánto recibes para ver el cambio. En transferencia, indica la institución y el número de comprobante. Revisa el total y pulsa Guardar venta.</li></ol>
+      </details>
+      <details class="border-top py-2">
+        <summary class="fw-semibold py-1">Cobrar un servicio con el código 001</summary>
+        <ol class="mt-2 mb-1"><li class="mb-1">Primero selecciona la sucursal. Si aparece «Selecciona una sucursal», el catálogo aún no está cargado.</li><li class="mb-1">Escribe 001 en Código y pulsa Enter. Aparecerá Servicios sin marca.</li><li class="mb-1">Ingresa el precio y describe el servicio en Observación. Este código está disponible en todas las sucursales.</li></ol>
+      </details>
+      <details class="border-top py-2">
+        <summary class="fw-semibold py-1">Consultar inventario y ventas</summary>
+        <ol class="mt-2 mb-1"><li class="mb-1">Consulta el inventario de la sucursal para revisar existencias antes de vender.</li><li class="mb-1">Abre Ventas → Historial de ventas para consultar las operaciones de las cajas abiertas a las que tienes acceso.</li></ol>
+      </details>
+      <details class="border-top py-2">
+        <summary class="fw-semibold py-1">Registrar gastos y devoluciones</summary>
+        <ol class="mt-2 mb-1"><li class="mb-1">Si usas dinero de caja para una compra de la sucursal, abre Caja → Registrar gasto. Indica el importe y el motivo, y revisa el movimiento.</li><li class="mb-1">Para una devolución, entra en Caja → Cambios y devoluciones, identifica la venta y revisa los artículos y el importe antes de confirmar.</li></ol>
+      </details>
+      <details class="border-top py-2">
+        <summary class="fw-semibold py-1">Cerrar y cuadrar la caja</summary>
+        <ol class="mt-2 mb-1"><li class="mb-1">En Caja → Mi caja, revisa las ventas y los movimientos. Cuenta el efectivo físico por denominación. Las transferencias se revisan por separado.</li><li class="mb-1">Comprueba cualquier diferencia antes de confirmar el cierre. Consulta el comprobante para revisar el detalle.</li></ol>
+      </details>
+      <details class="border-top py-2" data-guia="gestion" hidden>
+        <summary class="fw-semibold py-1">Organizar sucursales, vendedores y stock</summary>
+        <ol class="mt-2 mb-1"><li class="mb-1">En Mis sucursales → Agregar sucursal registra el local. En Usuarios → Crear cuenta registra al vendedor y verifica su sucursal principal en Consultar usuarios.</li><li class="mb-1">En Inventario → Categorías organiza el catálogo. Usa Agregar producto para registrar código, precio, stock e IMEI cuando corresponda.</li><li class="mb-1">En Supervisión de cajas revisa las cajas de las sucursales a tu cargo. En Reportes de ventas consulta sus resultados.</li></ol>
+      </details>
+      <details class="border-top py-2" data-guia="super" hidden>
+        <summary class="fw-semibold py-1">Administrar empresas, licencias y asignaciones</summary>
+        <ol class="mt-2 mb-1"><li class="mb-1">En Empresas → Registrar empresa da de alta al cliente con los datos de su administrador.</li><li class="mb-1">En Licencias de clientes elige Todas para revisar fechas y estados. Verde indica vigencia y rojo indica vencimiento.</li><li class="mb-1">Selecciona la empresa y abre Mis sucursales → Asignar administradores. Elige un administrador activo, marca las sucursales que supervisará y guarda. Para cambiar su sucursal principal, usa Usuarios → Consultar usuarios → Editar.</li></ol>
+      </details>
+    </section>
     <section id="perfil" class="panel mb-3" hidden></section>
     <section id="altaResultado" class="panel mb-3" role="status" hidden></section>
     <section id="resumenLicencias" class="panel mb-3" hidden>
@@ -132,7 +168,7 @@
   <script src="assets/js/reporte-stock.js?v=43"></script>
   <script src="assets/js/inventario.js?v=46"></script>
   <script src="assets/js/caja.js?v=60"></script>
-  <script src="assets/js/gestion.js?v=57"></script>
+  <script src="assets/js/gestion.js?v=58"></script>
   <script src="assets/js/app.js?v=17"></script>
 </body>
 </html>
